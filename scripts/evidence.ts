@@ -9,7 +9,7 @@ const rows = shown.map(m => {
   const d: any = m.msg.data ?? {}, links = [`[consensus](${msgLink(m, 'testnet')})`];
   if (d.hashscan) links.push(`[chain tx](${d.hashscan})`);
   if (d.paid?.explorerUrl) links.push(`[x402 payment](${d.paid.explorerUrl})`);
-  const why = m.msg.reason.replace(/\|/g, '/').replace(/\s+/g, ' ').slice(0, 220);
+  const why = m.msg.reason.replace(/\s*[—–]\s*/g, ', ').replace(/\|/g, '/').replace(/\s+/g, ' ').slice(0, 220);
   return `| ${m.sequence} | ${when(m.consensusSec)} | ${m.msg.t} | ${why} | ${links.join(' ')} |`;
 });
 const by = (t: string) => shown.filter(m => m.msg.t === t).length;

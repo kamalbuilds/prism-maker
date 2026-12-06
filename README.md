@@ -76,4 +76,4 @@ Requirements: Node 22, pnpm 10, a Hedera testnet ECDSA account with HBAR, any Op
 
 ## Tests
 
-`pnpm test` runs three suites. Each one fails when the logic it guards is broken: flipping the inventory lean in the quoter turns `test-quoter` red.
+`pnpm test` runs four suites (estimator, quoter, news reducer, risk desk parser). Each one fails when the logic it guards is broken: flipping the inventory lean in the quoter turns `test-quoter` red, and making the desk parser fail open turns `test-judge` red.

@@ -3,15 +3,15 @@
 Every row is a message the agent submitted to HCS topic [0.0.11759900](https://hashscan.io/testnet/topic/0.0.11759900) on Hedera testnet. Replay without any UI:
 `https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11759900/messages?order=asc&limit=100`
 
-24 decisions shown of 26 messages: 6 news, 1 quote, 6 fill, 4 veto, 1 refusal, 0 widen, 2 pull, 1 restore, 2 approval, 1 estimate.
+27 decisions shown of 29 messages: 6 news, 2 quote, 6 fill, 4 veto, 1 refusal, 0 widen, 2 pull, 1 restore, 2 approval, 2 estimate.
 
 | seq | time (UTC) | type | reason logged | links |
 |---|---|---|---|---|
 | 1 | 2026-12-06T09:12:10Z | news | 17 headlines: 0 scheduled, 2 breaking; eventRisk 0.632, tilt 0 | [consensus](https://hashscan.io/testnet/transaction/1796548330.558463308) [x402 payment](https://hashscan.io/testnet/transaction/1796548325.196508815) |
 | 2 | 2026-12-06T09:13:02Z | news | 17 headlines: 0 scheduled, 2 breaking; eventRisk 0.632, tilt 0 | [consensus](https://hashscan.io/testnet/transaction/1796548382.278430074) [x402 payment](https://hashscan.io/testnet/transaction/1796548376.758257856) |
 | 5 | 2026-12-06T09:16:23Z | pull | sigma 0.215 >= pull threshold 0.18: the estimate is too uncertain to quote | [consensus](https://hashscan.io/testnet/transaction/1796548582.698799531) [chain tx](https://hashscan.io/testnet/transaction/0x384af7104d4a562f6c12525d4c6e6a3b4e07cef74db3e2ab32004d48859695df) |
-| 7 | 2026-12-06T09:17:29Z | veto | Event risk of 0.632 accompanies headlines showing HBAR swinging +25%, −7.56%, +17.4%, −5.84% in compressed windows alongside a 'Bitcoin historic crash' — this chaotic intraday regime makes the 1.1 annualised realised vol | [consensus](https://hashscan.io/testnet/transaction/1796548648.209121427) |
-| 9 | 2026-12-06T09:19:15Z | veto | Headlines describe a concurrent Bitcoin 'Historic Crash' driving HBAR intraday swings of up to 25% in 24 h and 17% in four hours — the annualised realised-vol input of 1.10 is calibrated on historical data and cannot ref | [consensus](https://hashscan.io/testnet/transaction/1796548755.178753980) |
+| 7 | 2026-12-06T09:17:29Z | veto | Event risk of 0.632 accompanies headlines showing HBAR swinging +25%, −7.56%, +17.4%, −5.84% in compressed windows alongside a 'Bitcoin historic crash', this chaotic intraday regime makes the 1.1 annualised realised vol  | [consensus](https://hashscan.io/testnet/transaction/1796548648.209121427) |
+| 9 | 2026-12-06T09:19:15Z | veto | Headlines describe a concurrent Bitcoin 'Historic Crash' driving HBAR intraday swings of up to 25% in 24 h and 17% in four hours, the annualised realised-vol input of 1.10 is calibrated on historical data and cannot refl | [consensus](https://hashscan.io/testnet/transaction/1796548755.178753980) |
 | 11 | 2026-12-06T09:21:34Z | restore | sigma 0.218 back under 0.22: re-quote | [consensus](https://hashscan.io/testnet/transaction/1796548893.369124104) [chain tx](https://hashscan.io/testnet/transaction/0x0079618f48c89dcccb26bf091c3e62d0cf40e205e1ce9f6184816c4161d033ba) |
 | 13 | 2026-12-06T09:23:12Z | fill | NO in, YES out against the pool | [consensus](https://hashscan.io/testnet/transaction/1796548992.825441182) [chain tx](https://hashscan.io/testnet/transaction/0x43fddd2a7c4751a6097732598d5be1a1046949af830d34a780a260370c79e1a1) |
 | 14 | 2026-12-06T09:23:15Z | estimate | pool 0.512 is within 0.125 of target 0.540 | [consensus](https://hashscan.io/testnet/transaction/1796548995.597862172) |
@@ -30,4 +30,7 @@ Every row is a message the agent submitted to HCS topic [0.0.11759900](https://h
 | 31 | 2026-12-06T09:41:11Z | refusal | inventory cap: swapping would take net skew to 7.44 HBAR (cap 6) | [consensus](https://hashscan.io/testnet/transaction/1796550071.509086890) |
 | 32 | 2026-12-06T09:41:40Z | news | 18 headlines: 0 scheduled, 2 breaking; eventRisk 0.262, tilt 0.18 | [consensus](https://hashscan.io/testnet/transaction/1796550100.378537713) [x402 payment](https://hashscan.io/testnet/transaction/1796550094.967372104) |
 | 33 | 2026-12-06T09:42:25Z | pull | sigma 0.152 >= widen threshold 0.14: depth cut by 50% | [consensus](https://hashscan.io/testnet/transaction/1796550144.947634104) [chain tx](https://hashscan.io/testnet/transaction/0x9fb60aa9efd1a57bf2c14fb50797ab875db14761a69c09fd3dc16a59395cf07d) |
-| 35 | 2026-12-06T09:44:27Z | veto | The Prism comparison question prices a harder threshold ($0.05) yet shows 0.66 vs pModel 0.48 for the easier $0.049 threshold—if Prism is correct, the implied probability for $0.049 must exceed 0.66, placing pModel more  | [consensus](https://hashscan.io/testnet/transaction/1796550266.747283104) |
+| 35 | 2026-12-06T09:44:27Z | veto | The Prism comparison question prices a harder threshold ($0.05) yet shows 0.66 vs pModel 0.48 for the easier $0.049 threshold, if Prism is correct, the implied probability for $0.049 must exceed 0.66, placing pModel more | [consensus](https://hashscan.io/testnet/transaction/1796550266.747283104) |
+| 37 | 2026-12-06T09:46:53Z | quote | pool 0.466 vs target 0.542, outside half-spread 0.068 | [consensus](https://hashscan.io/testnet/transaction/1796550412.369084104) [chain tx](https://hashscan.io/testnet/transaction/0xbf0318dc5325d0f37b07e45bd99863bfff17eed2b2a238da96db1fd20a7209f1) |
+| 39 | 2026-12-06T09:49:18Z | estimate | pool 0.542 is within 0.068 of target 0.541 | [consensus](https://hashscan.io/testnet/transaction/1796550558.310335541) |
+| 40 | 2026-12-06T09:51:42Z | boot | agent started with these limits | [consensus](https://hashscan.io/testnet/transaction/1796550702.589163104) |

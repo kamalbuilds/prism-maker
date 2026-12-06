@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import { parseReview } from '../src/judge.js';
+const agree = parseReview('m', '{"verdict":"agree","rationale":"sigma 0.09 is inside the limit"}');
+assert.equal(agree.verdict, 'agree');
+assert.equal(parseReview('m', 'Sure! {"verdict":"veto","rationale":"stale vol — news shock"}').verdict, 'veto');
+assert.ok(!parseReview('m', '{"verdict":"veto","rationale":"a — b"}').rationale.includes('—'), 'no em dashes in logged rationale');
+assert.equal(parseReview('m', 'I think it is fine').verdict, 'veto', 'unparseable fails closed');
+assert.equal(parseReview('m', '{"verdict":"maybe"}').verdict, 'veto', 'unknown verdict fails closed');
+assert.equal(parseReview('m', '').verdict, 'veto', 'empty reply fails closed');
+console.log('judge ok');
