@@ -227,7 +227,7 @@ export function Calibration({ s }: { s: State }) {
   if (!a) return <Panel id="calibration" title="Calibration"><p className="empty">Waiting for the first estimate on the topic.</p></Panel>;
   const c = a.calibration, coin = 0.5 * 0.5;
   return (
-    <Panel id="calibration" title="Calibration" note={'Scored on ' + c.n + ' settled forecasts. The shrink factor k is ' + c.k + '.'}>
+    <Panel id="calibration" title="Calibration" note={'Brier score over ' + c.n + ' forecasts. The shrink factor k is ' + c.k + '.'}>
       <dl className="kv">
         <KV k="Estimate" v={<>{p3(a.p)} <span className="unit">{Math.round(a.confidence * 100)}% confidence</span></>} />
         <KV k="80% interval" v={p3(a.pLo) + ' to ' + p3(a.pHi)} />
