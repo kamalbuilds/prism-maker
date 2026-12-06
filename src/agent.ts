@@ -91,6 +91,11 @@ export async function cycle(o: Opts) {
 }
 
 export async function run(o: Opts, intervalSec: number, maxCycles = Infinity) {
+  const topic = topicIdFor(); if (topic) {
+    const { DEFAULTS } = await import('./quoter.js'), { capHbar } = await import('./news/client.js');
+    const s = await log(topic, { t: 'boot', marketId: o.marketId, reason: 'agent started with these limits', data: { limits: limitsFromEnv(), quote: { baseHalf: DEFAULTS.baseHalf, sigmaK: DEFAULTS.sigmaK, widenSigma: DEFAULTS.widenSigma, pullSigma: DEFAULTS.pullSigma, widenBps: DEFAULTS.widenBps }, x402: { dailyCapHbar: capHbar(), perPaymentCapTinybar: process.env.X402_MAX_PER_PAYMENT_TINYBAR || '10000000', priceTinybar: process.env.NEWS_PRICE_TINYBAR || '5000000' }, riskDesk: process.env.LLM_MODEL || 'anthropic/claude-haiku-4.5' } });
+    console.log('[boot] limits logged to hcs #' + s.sequence);
+  }
   for (let i = 0; i < maxCycles; i++) {
     try { await cycle(o); } catch (e) { console.error('[cycle error]', (e as Error).message); }
     if (i + 1 < maxCycles) await new Promise(r => setTimeout(r, intervalSec * 1000));

@@ -41,5 +41,5 @@ h2{font:600 11px 'Inter Tight';letter-spacing:.12em;text-transform:uppercase;col
 .kv{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dotted var(--rule);font-size:13px}
 .kv:last-child{border:0}
 .big{font:500 40px/1 'Newsreader',serif}
-.empty{color:var(--mute);font-size:13px;padding:14px 0}
+.ruling{border-left:4px solid var(--red);margin-bottom:22px}.ruling p{font:italic 400 17px/1.4 'Newsreader',serif}.empty{color:var(--mute);font-size:13px;padding:14px 0}
 footer{margin-top:40px;font-size:12px;color:var(--mute)}

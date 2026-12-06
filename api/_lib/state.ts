@@ -23,12 +23,13 @@ export async function GET(): Promise<Response> {
   const log = msgs.filter(x => !/^(chain execution failed|\{"raw")/.test(x.msg.reason)).map(x => ({ seq: x.sequence, at: x.consensusSec, t: x.msg.t, marketId: x.msg.marketId, reason: x.msg.reason, link: msgLink(x, 'testnet'), data: x.msg.data ?? null }));
   const est = [...log].reverse().find(x => (x.data as any)?.estimate)?.data as any;
   const prism = await prismReference(est?.estimate?.spot ?? 0.05, est?.estimate?.vol ?? 1).catch(() => null);
+  const boot = [...log].reverse().find(x => x.t === 'boot')?.data as any;
   const venues = await crossVenue().catch(() => []);
   return json({
     market: { id: String(m.id), question: `Will HBAR/USD be at or above $${m.strike} at ${new Date(m.expiry * 1000).toISOString().replace('.000Z', 'Z')}?`, strike: m.strike, expiry: m.expiry, yesPool: Number(m.yesPool) / 1e8, noPool: Number(m.noPool) / 1e8, contractUrl: `${HASHSCAN}/contract/${process.env.PREDERA_ADDRESS || '0x2528B83f1B73780a226838039376cc1435b5F289'}`, yesToken: `${HASHSCAN}/token/0.0.${parseInt(m.yesToken.slice(2), 16)}`, noToken: `${HASHSCAN}/token/0.0.${parseInt(m.noToken.slice(2), 16)}` },
     pool, agent: est ? { p: est.estimate.p, sigma: est.estimate.sigma, pModel: est.estimate.pModel, prism: est.estimate.prism, newsShift: est.estimate.newsShift, inventoryHbar: est.inventoryHbar, half: est.half, spot: est.estimate.spot } : null,
     prism: prism ? { question: prism.question, odds: prism.odds, modelP: prism.modelP } : null,
-    venues,
+    venues, guardrails: boot ?? null,
     topic: topic ? { id: topic, url: `${HASHSCAN}/topic/${topic}`, mirror: `https://testnet.mirrornode.hedera.com/api/v1/topics/${topic}/messages?order=desc&limit=10` } : null,
     log: log.reverse().slice(0, 60), counts: log.reduce<Record<string, number>>((a, x) => ((a[x.t] = (a[x.t] ?? 0) + 1), a), {}),
   }, 200, 15);

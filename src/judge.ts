@@ -35,7 +35,7 @@ export function parseReview(model: string, text: string): Review {
   let v: { verdict?: string; rationale?: string } = {};
   try { v = m ? JSON.parse(m[0]) : {}; } catch { /* unparseable: veto below */ }
   const verdict = v.verdict === 'agree' ? 'agree' : 'veto';
-  const rationale = (typeof v.rationale === 'string' && v.rationale.trim()) ? v.rationale.trim().slice(0, 400) : 'unparseable model reply, vetoed: ' + text.slice(0, 120);
+  const rationale = (typeof v.rationale === 'string' && v.rationale.trim()) ? v.rationale.trim().slice(0, 700) : 'unparseable model reply, vetoed: ' + text.slice(0, 120);
   return { model, verdict, rationale, sha256: createHash('sha256').update(text).digest('hex') };
 }
 

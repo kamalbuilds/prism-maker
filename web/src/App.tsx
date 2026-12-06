@@ -6,6 +6,7 @@ interface State {
   pool: { p: number; bid: number; ask: number; rYes: number; rNo: number; pairUrl: string } | null;
   agent: { p: number; sigma: number; pModel: number; prism: number | null; newsShift: number; inventoryHbar: number; half: number; spot: number } | null;
   prism: { question: string; odds: number; modelP: number } | null;
+  guardrails: { limits: { perActionCapHbar: number; dailyCapHbar: number; approvalAboveHbar: number; invCapHbar: number }; quote: { widenSigma: number; pullSigma: number; widenBps: number }; x402: { dailyCapHbar: number; perPaymentCapTinybar: string; priceTinybar: string }; riskDesk: string } | null;
   venues: { asset: string; question: string; strike: number; expiry: number; odds: number; modelP: number }[];
   topic: { id: string; url: string; mirror: string } | null;
   log: Log[]; counts: Record<string, number>;
@@ -42,12 +43,14 @@ export default function App() {
   return (
     <div className="wrap">
       <header className="top"><h1>Prism Maker</h1><span className="meta mono">Hedera testnet · market {m.id} · log {s.topic?.id}</span></header>
+      <p className="sub" style={{ marginTop: 8, maxWidth: '72ch' }}>An autonomous market maker. It quotes YES and NO, buys news over x402, can be vetoed by an LLM risk desk, and is held to the limits on the right. Every decision below is a Hedera consensus message.</p>
       <h2 style={{ border: 0, marginTop: 22, marginBottom: 0 }}>The market</h2>
       <p className="q">{m.question}</p>
       <p className="sub mono">{hours.toFixed(1)}h to expiry · YES stake {m.yesPool.toFixed(1)} HBAR · NO stake {m.noPool.toFixed(1)} HBAR · <a href={m.contractUrl}>contract</a> · <a href={m.yesToken}>YES token</a> · <a href={m.noToken}>NO token</a></p>
       <Rail s={s} />
       <div className="grid">
         <div>
+          {(() => { const v = s.log.find(l => l.t === 'veto'); return v ? <div className="card ruling"><h2>Latest risk desk ruling: veto</h2><p>{v.reason}</p><p className="sub mono">#{v.seq} · {when(v.at)} · <a href={v.link}>consensus tx</a></p></div> : null; })()}
           <h2>Decision log, read from HCS ({s.log.length} latest of {Object.values(s.counts).reduce((a, b) => a + b, 0)})</h2>
           {s.log.length === 0 && <p className="empty">The agent has not written yet.</p>}
           {s.log.map(l => (
@@ -91,6 +94,17 @@ export default function App() {
             <h2>Prism Market vs the model</h2>
             {s.venues.map(v => <div className="kv mono" key={v.question} title={v.question}><span>{v.asset} ≥ {v.strike.toLocaleString()}</span><span>{pct(v.odds)} · {pct(v.modelP)}</span></div>)}
             <p className="sub">Prism's CLOB odds, then this model's probability for the same strike and date.</p>
+          </div>}
+          {s.guardrails && <div className="card">
+            <h2>Guardrails, as logged at start</h2>
+            <div className="kv mono"><span>per action cap</span><span>{s.guardrails.limits.perActionCapHbar} HBAR</span></div>
+            <div className="kv mono"><span>daily cap</span><span>{s.guardrails.limits.dailyCapHbar} HBAR</span></div>
+            <div className="kv mono"><span>owner approval above</span><span>{s.guardrails.limits.approvalAboveHbar} HBAR</span></div>
+            <div className="kv mono"><span>inventory cap</span><span>{s.guardrails.limits.invCapHbar} HBAR</span></div>
+            <div className="kv mono"><span>widen / pull at σ</span><span>{s.guardrails.quote.widenSigma} / {s.guardrails.quote.pullSigma}</span></div>
+            <div className="kv mono"><span>x402 news per call</span><span>{Number(s.guardrails.x402.priceTinybar) / 1e8} HBAR, cap {Number(s.guardrails.x402.perPaymentCapTinybar) / 1e8}</span></div>
+            <div className="kv mono"><span>x402 news per day</span><span>{s.guardrails.x402.dailyCapHbar} HBAR</span></div>
+            <div className="kv"><span>risk desk</span><span className="mono">{s.guardrails.riskDesk}</span></div>
           </div>}
           <div className="card">
             <h2>Evidence</h2>
