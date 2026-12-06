@@ -6,8 +6,14 @@ assert.ok(pAbove(0.06, 0.05, 0.8, 86400) > 0.9 && pAbove(0.04, 0.05, 0.8, 86400)
 assert.equal(pAbove(0.05, 0.049, 0.8, 0), 1);
 const now = 1_800_000_000;
 const base = combine(0.05, 0.05, now + 86400, 0.8, null, null, '1', now);
-const up = combine(0.05, 0.05, now + 86400, 0.8, null, { asset: 'HBAR', ts: now, sinceSec: now - 3600, headlines: [1, 2, 3].map(i => ({ title: 'a' + i, url: '', publishedSec: now, publisher: '' })), eventRisk: 0.5, tilt: 1, rationale: '', payment: null }, '1', now);
+const up = combine(0.05, 0.05, now + 86400, 0.8, null, { asset: 'HBAR', ts: now, sinceSec: now - 3600, headlines: [1, 2, 3].map(i => ({ title: 'a' + i, url: '', publishedSec: now, publisher: '' })), lead: null, eventRisk: 0.5, tilt: 1, rationale: '', payment: null }, '1', now);
 assert.ok(up.p > base.p + 0.07 && up.sigma > base.sigma, 'bullish paid news raises p and widens sigma');
 const crowd = combine(0.05, 0.05, now + 86400, 0.8, { question: '', strike: 0.05, expiry: now + 86400, odds: 0.8, modelP: 0.5, marketId: '' }, null, '1', now);
 assert.ok(crowd.p > base.p + 0.08 && crowd.sigma > base.sigma, 'a venue that disagrees moves p and widens sigma');
+const cal = combine(0.05, 0.05, now + 86400, 0.8, null, null, '1', now, { k: 0.5, brierRaw: 0.2, brierCalibrated: 0.19, brierCoinFlip: 0.25, n: 500, horizonHours: 24 });
+const far = combine(0.06, 0.05, now + 86400, 0.8, null, null, '1', now);
+const farCal = combine(0.06, 0.05, now + 86400, 0.8, null, null, '1', now, { k: 0.5, brierRaw: 0.2, brierCalibrated: 0.19, brierCoinFlip: 0.25, n: 500, horizonHours: 24 });
+assert.ok(Math.abs(farCal.pModel - 0.5) < Math.abs(far.pModel - 0.5), 'shrink pulls an overconfident p toward 0.5');
+assert.ok(base.pLo < base.p && base.p < base.pHi && base.confidence > 0 && base.confidence <= 1 && up.confidence < base.confidence, 'interval brackets p and more uncertainty lowers confidence');
+void cal;
 console.log('estimator ok');

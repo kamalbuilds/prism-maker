@@ -3,7 +3,7 @@
 Every row is a message the agent submitted to HCS topic [0.0.11759900](https://hashscan.io/testnet/topic/0.0.11759900) on Hedera testnet. Replay without any UI:
 `https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11759900/messages?order=asc&limit=100`
 
-27 decisions shown of 29 messages: 6 news, 2 quote, 6 fill, 4 veto, 1 refusal, 0 widen, 2 pull, 1 restore, 2 approval, 2 estimate.
+50 decisions shown of 52 messages: 13 news, 2 quote, 7 fill, 4 veto, 1 refusal, 0 widen, 2 pull, 1 restore, 2 approval, 14 estimate.
 
 | seq | time (UTC) | type | reason logged | links |
 |---|---|---|---|---|
@@ -34,3 +34,26 @@ Every row is a message the agent submitted to HCS topic [0.0.11759900](https://h
 | 37 | 2026-12-06T09:46:53Z | quote | pool 0.466 vs target 0.542, outside half-spread 0.068 | [consensus](https://hashscan.io/testnet/transaction/1796550412.369084104) [chain tx](https://hashscan.io/testnet/transaction/0xbf0318dc5325d0f37b07e45bd99863bfff17eed2b2a238da96db1fd20a7209f1) |
 | 39 | 2026-12-06T09:49:18Z | estimate | pool 0.542 is within 0.068 of target 0.541 | [consensus](https://hashscan.io/testnet/transaction/1796550558.310335541) |
 | 40 | 2026-12-06T09:51:42Z | boot | agent started with these limits | [consensus](https://hashscan.io/testnet/transaction/1796550702.589163104) |
+| 41 | 2026-12-06T09:55:06Z | news | 17 headlines: 0 scheduled, 2 breaking; eventRisk 0.252, tilt 0.11 | [consensus](https://hashscan.io/testnet/transaction/1796550906.597981716) [x402 payment](https://hashscan.io/testnet/transaction/1796550901.367397104) |
+| 42 | 2026-12-06T09:56:51Z | estimate | pool 0.542 is within 0.066 of target 0.536 | [consensus](https://hashscan.io/testnet/transaction/1796551011.467320620) |
+| 43 | 2026-12-06T10:04:55Z | estimate | pool 0.542 is within 0.066 of target 0.531 | [consensus](https://hashscan.io/testnet/transaction/1796551495.971463457) |
+| 44 | 2026-12-06T10:08:18Z | news | 17 headlines: 0 scheduled, 2 breaking; eventRisk 0.246, tilt 0.11 | [consensus](https://hashscan.io/testnet/transaction/1796551698.694210776) [x402 payment](https://hashscan.io/testnet/transaction/1796551693.359622409) |
+| 45 | 2026-12-06T10:13:15Z | estimate | pool 0.542 is within 0.066 of target 0.517 | [consensus](https://hashscan.io/testnet/transaction/1796551995.013546717) |
+| 46 | 2026-12-06T10:21:23Z | news | 18 headlines: 0 scheduled, 2 breaking; eventRisk 0.245, tilt 0.18 | [consensus](https://hashscan.io/testnet/transaction/1796552483.817266116) [x402 payment](https://hashscan.io/testnet/transaction/1796552477.817399110) |
+| 47 | 2026-12-06T10:21:30Z | estimate | pool 0.542 is within 0.067 of target 0.539 | [consensus](https://hashscan.io/testnet/transaction/1796552490.537108065) |
+| 48 | 2026-12-06T10:29:31Z | estimate | pool 0.542 is within 0.067 of target 0.539 | [consensus](https://hashscan.io/testnet/transaction/1796552971.736893104) |
+| 49 | 2026-12-06T10:34:25Z | news | 17 headlines: 0 scheduled, 2 breaking; eventRisk 0.236, tilt 0.11 | [consensus](https://hashscan.io/testnet/transaction/1796553265.977113104) [x402 payment](https://hashscan.io/testnet/transaction/1796553261.013575594) |
+| 50 | 2026-12-06T10:37:49Z | estimate | pool 0.542 is within 0.065 of target 0.524 | [consensus](https://hashscan.io/testnet/transaction/1796553469.303443104) |
+| 51 | 2026-12-06T10:45:50Z | estimate | pool 0.542 is within 0.065 of target 0.516 | [consensus](https://hashscan.io/testnet/transaction/1796553950.510887656) |
+| 52 | 2026-12-06T10:47:35Z | news | 17 headlines: 0 scheduled, 2 breaking; eventRisk 0.231, tilt 0.11 | [consensus](https://hashscan.io/testnet/transaction/1796554055.328830086) [x402 payment](https://hashscan.io/testnet/transaction/1796554049.628866104) |
+| 53 | 2026-12-06T10:54:08Z | estimate | pool 0.542 is within 0.065 of target 0.521 | [consensus](https://hashscan.io/testnet/transaction/1796554448.139832825) |
+| 54 | 2026-12-06T11:00:40Z | news | 17 headlines: 0 scheduled, 2 breaking; eventRisk 0.226, tilt 0.11 | [consensus](https://hashscan.io/testnet/transaction/1796554840.487091104) [x402 payment](https://hashscan.io/testnet/transaction/1796554835.210691453) |
+| 55 | 2026-12-06T11:02:28Z | estimate | pool 0.542 is within 0.065 of target 0.523 | [consensus](https://hashscan.io/testnet/transaction/1796554948.309071104) |
+| 56 | 2026-12-06T11:09:53Z | boot | agent started with these limits | [consensus](https://hashscan.io/testnet/transaction/1796555393.558994104) |
+| 57 | 2026-12-06T11:11:39Z | boot | agent started with these limits | [consensus](https://hashscan.io/testnet/transaction/1796555499.398940920) |
+| 58 | 2026-12-06T11:11:55Z | estimate | p 0.543 (80% interval 0.360 to 0.725, confidence 53%), half-spread 0.079; pool 0.542 is within 0.079 of target 0.515 | [consensus](https://hashscan.io/testnet/transaction/1796555514.890967903) |
+| 60 | 2026-12-06T11:13:36Z | fill | NO in, YES out against the pool | [consensus](https://hashscan.io/testnet/transaction/1796555616.050815104) [chain tx](https://hashscan.io/testnet/transaction/0x19372bb585a77e5772a295f987964c0f5af46212cda3c86f0dc6f00a47d6838e) |
+| 61 | 2026-12-06T11:15:20Z | estimate | p 0.535 (80% interval 0.353 to 0.718, confidence 52%), half-spread 0.077; pool 0.573 is within 0.077 of target 0.511 | [consensus](https://hashscan.io/testnet/transaction/1796555718.646951104) |
+| 63 | 2026-12-06T11:16:38Z | boot | agent started with these limits | [consensus](https://hashscan.io/testnet/transaction/1796555798.510825104) |
+| 64 | 2026-12-06T11:16:52Z | news | lead headline (bullish, 2.5h old): "What's behind Hedera's latest 7.9% price surge? - Traders Union". p 0.539 to 0.539 (+0.000), sigma 0.142 to 0.141 | [consensus](https://hashscan.io/testnet/transaction/1796555811.348751104) [x402 payment](https://hashscan.io/testnet/transaction/1796555804.989376104) |
+| 66 | 2026-12-06T11:17:00Z | estimate | p 0.539 (80% interval 0.357 to 0.720, confidence 53%), half-spread 0.077; pool 0.573 is within 0.077 of target 0.514 | [consensus](https://hashscan.io/testnet/transaction/1796555819.508710104) |

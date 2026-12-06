@@ -42,7 +42,9 @@ async function verify(txId: string, payer: string, payTo: string, amount: bigint
 /** Buys the HBAR news bundle over x402 (HBAR on hedera:testnet), verifies settlement on the mirror node, reduces it. */
 export async function fetchPaidNews(sinceSec: number): Promise<NewsResult> {
   const { accountId } = await operatorAccount('testnet');
-  const probe = await fetch(`${NEWS_URL}?since=${sinceSec}`, { signal: AbortSignal.timeout(20_000) }).catch(e => e as Error);
+  // a cold serverless start can answer 502 once: retry before giving up
+  let probe: Response | Error = new Error('unreached');
+  for (let i = 0; i < 3; i++) { probe = await fetch(`${NEWS_URL}?since=${sinceSec}`, { signal: AbortSignal.timeout(20_000) }).catch(e => e as Error); if (!(probe instanceof Error) && probe.status !== 402 && probe.status >= 500) { await new Promise(r => setTimeout(r, 2500)); continue; } break; }
   if (probe instanceof Error || probe.status !== 402) return { ok: false, reason: 'provider', detail: probe instanceof Error ? probe.message : `expected 402, got ${probe.status}` };
   const ask = decodePaymentRequiredHeader(probe.headers.get('payment-required') ?? '').accepts.find(a => a.scheme === 'exact' && a.network === 'hedera:testnet' && a.asset === '0.0.0');
   if (!ask) return { ok: false, reason: 'provider', detail: 'the seller offers no HBAR exact option on hedera:testnet' };

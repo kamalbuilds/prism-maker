@@ -1,4 +1,5 @@
 import { decode, encode, unary, utf8 } from './prism/wire.js';
+import { applyCalibration, IDENTITY, type Calibration } from './calibration.js';
 import type { Estimate, NewsSignal, PrismRef } from './types.js';
 
 const erf = (x: number) => { const s = Math.sign(x); x = Math.abs(x); const t = 1 / (1 + 0.3275911 * x); return s * (1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x)); };
@@ -55,17 +56,19 @@ export const PRISM_WEIGHT = 0.3;
  * p = model probability, shifted by what Prism's crowd disagrees with the same model on the same asset (weight 0.3),
  * then by paid news tilt (at most 8 points). sigma widens with vol uncertainty, venue disagreement and event risk.
  */
-export function combine(spot: number, strike: number, expiry: number, sigmaAnn: number, prism: PrismRef | null, news: NewsSignal | null, marketId: string, ts = Math.floor(Date.now() / 1000)): Estimate {
+export function combine(spot: number, strike: number, expiry: number, sigmaAnn: number, prism: PrismRef | null, news: NewsSignal | null, marketId: string, ts = Math.floor(Date.now() / 1000), cal: Calibration = IDENTITY): Estimate {
   const tau = expiry - ts;
-  const pModel = pAbove(spot, strike, sigmaAnn, tau);
+  const pModel = applyCalibration(pAbove(spot, strike, sigmaAnn, tau), cal);
   const volBand = Math.abs(pAbove(spot, strike, sigmaAnn * 1.25, tau) - pAbove(spot, strike, sigmaAnn * 0.75, tau)) / 2;
   const disagree = prism ? prism.odds - prism.modelP : 0;
   const pPrior = clamp(pModel + PRISM_WEIGHT * disagree, 0.01, 0.99);
   const newsShift = news ? clamp(news.tilt, -1, 1) * NEWS_IMPACT * Math.min(1, news.headlines.length / 3) : 0;
   const p = clamp(pPrior + newsShift, 0.02, 0.98);
   const sigma = clamp(volBand * 0.5 + Math.abs(disagree) * 0.35 + (news?.eventRisk ?? 0) * 0.2 + Math.abs(newsShift) * 0.5, 0.01, 0.4);
-  const sources = ['coinbase spot+1h candles', ...(prism ? ['prism.market CLOB odds (gRPC-web)'] : []), ...(news ? ['x402 news desk'] : [])];
-  return { ts, marketId, asset: 'HBAR', spot, strike, expiry, sigmaAnn, pModel, pPrism: prism?.odds ?? null, prismRef: prism, newsShift, p, sigma, sources };
+  const sources0 = ['coinbase spot+1h candles', ...(prism ? ['prism.market CLOB odds (gRPC-web)'] : []), ...(news ? ['x402 news desk'] : [])];
+  const sources = sources0;
+  const confidence = +clamp(1 - sigma / 0.3, 0, 1).toFixed(3), pLo = clamp(p - 1.2816 * sigma, 0.01, 0.99), pHi = clamp(p + 1.2816 * sigma, 0.01, 0.99);
+  return { ts, marketId, asset: 'HBAR', spot, strike, expiry, sigmaAnn, pModel, pPrism: prism?.odds ?? null, prismRef: prism, newsShift, p, sigma, confidence, pLo, pHi, calibration: cal.n ? { k: cal.k, brierRaw: cal.brierRaw, brierCalibrated: cal.brierCalibrated, n: cal.n } : null, sources: [...sources, ...(cal.n ? ['backtested calibration (Brier)'] : [])] };
 }
 
 /** Prism's open price questions next to this model's probability for the same strike and date. Strikes may carry thousands separators. */
@@ -77,4 +80,9 @@ export async function crossVenue(assets: string[] = ['HBAR', 'BTC']) {
     for (const r of rows) { const k = Number(r.q.match(/\$([0-9][0-9,]*\.?[0-9]*)/)?.[1]?.replace(/,/g, '')); if (k > 0) out.push({ asset: a, question: r.q, strike: k, expiry: r.closes, odds: +r.px, modelP: pAbove(spot, k, vol, r.closes - Date.now() / 1000) }); }
   }
   return out;
+}
+
+export async function hourlyCloses(asset = 'HBAR'): Promise<number[]> {
+  const c: number[][] = await fetch(`https://api.exchange.coinbase.com/products/${asset}-USD/candles?granularity=3600`, { signal: AbortSignal.timeout(15_000) }).then(x => x.json()) as any;
+  return c.sort((a, b) => a[0] - b[0]).map(x => x[4]);
 }

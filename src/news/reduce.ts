@@ -1,4 +1,4 @@
-import type { Headline, NewsSignal, X402Payment } from '../types.js';
+import type { Headline, NewsLead, NewsSignal, X402Payment } from '../types.js';
 
 export const FEEDS = [
   'https://www.coindesk.com/arc/outboundfeeds/rss/',
@@ -35,15 +35,17 @@ export async function gather(sinceSec: number): Promise<Headline[]> {
 
 /** Deterministic: the same headlines always give the same eventRisk, tilt and rationale. */
 export function reduce(asset: string, sinceSec: number, headlines: Headline[], payment: X402Payment | null, ts = Math.floor(Date.now() / 1000)): NewsSignal {
-  let score = 0, sched = 0, brk = 0, lean = 0, wsum = 0;
+  let score = 0, sched = 0, brk = 0, lean = 0, wsum = 0, leadMass = -1; let lead: NewsLead | null = null;
   for (const h of headlines) {
     // newer headlines count more: weight halves every 6 hours
     const w = Math.pow(0.5, Math.max(0, ts - h.publishedSec) / 21600); wsum += w;
     if (SCHEDULED.test(h.title)) { score += W.scheduled * w; sched++; } else if (BREAKING.test(h.title)) { score += W.breaking * w; brk++; } else score += W.other * w;
-    lean += w * ((POS.test(h.title) ? 1 : 0) - (NEG.test(h.title) ? 1 : 0));
+    const l = (POS.test(h.title) ? 1 : 0) - (NEG.test(h.title) ? 1 : 0), mass = w * (1 + (SCHEDULED.test(h.title) ? 2 : BREAKING.test(h.title) ? 1 : 0) + Math.abs(l));
+    lean += w * l;
+    if (mass > leadMass) { leadMass = mass; lead = { title: h.title, url: h.url, publisher: h.publisher, lean: l as -1 | 0 | 1, ageHours: +(Math.max(0, ts - h.publishedSec) / 3600).toFixed(1) }; }
   }
   const eventRisk = +(1 - Math.exp(-score)).toFixed(3);
   const tilt = headlines.length ? +Math.max(-1, Math.min(1, lean / wsum)).toFixed(2) : 0;
   const rationale = headlines.length ? `${headlines.length} headlines: ${sched} scheduled, ${brk} breaking; eventRisk ${eventRisk}, tilt ${tilt}` : 'no relevant headlines; eventRisk 0';
-  return { asset, ts, sinceSec, headlines, eventRisk, tilt, rationale, payment };
+  return { asset, ts, sinceSec, headlines, lead, eventRisk, tilt, rationale, payment };
 }

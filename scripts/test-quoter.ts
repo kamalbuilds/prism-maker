@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { DEFAULTS, impliedP, plan, ratioFor, swapToTarget, payoutSkewHbar } from '../src/quoter.js';
 import type { Estimate, Inventory, PoolState } from '../src/types.js';
-const E = (p: number, sigma: number): Estimate => ({ ts: 1, marketId: '1', asset: 'HBAR', spot: 0.05, strike: 0.05, expiry: 9, sigmaAnn: 1, pModel: p, pPrism: null, prismRef: null, newsShift: 0, p, sigma, sources: [] });
+const E = (p: number, sigma: number): Estimate => ({ ts: 1, marketId: '1', asset: 'HBAR', spot: 0.05, strike: 0.05, expiry: 9, sigmaAnn: 1, pModel: p, pPrism: null, prismRef: null, newsShift: 0, p, sigma, confidence: 0.8, pLo: p - 0.1, pHi: p + 0.1, calibration: null, sources: [] });
 const pool = (rY: bigint, rN: bigint): PoolState => ({ pair: '0x0000000000000000000000000000000000000001', rYes: rY, rNo: rN, poolP: impliedP(rY, rN, 800_000_000n, 800_000_000n), yesPool: 800_000_000n, noPool: 800_000_000n, lpShare: 1 });
 const inv = (n: number): Inventory => ({ yes: 0n, no: 0n, netHbar: n });
 assert.ok(Math.abs(impliedP(700n, 700n, 8n, 8n) - 0.5) < 1e-9);
@@ -24,4 +24,7 @@ assert.equal(plan(E(0.5, 0.03), base, inv(0), 'widened').op, 'RESTORE');
 const capped = plan(E(0.75, 0.03), base, inv(5.9), 'live'); assert.equal(capped.op, 'HOLD'); assert.match(capped.reasons.join(), /inventory cap/);
 assert.ok(plan(E(0.5, 0.03), base, inv(5), 'live').targetP < 0.5, 'long inventory leans the target down');
 assert.ok(Math.abs(payoutSkewHbar(100_000_000n, 100_000_000n, 800_000_000n, 800_000_000n)) < 1e-9);
+const wide = plan(E(0.5, 0.2), base, inv(0), 'live'), calm = plan(E(0.5, 0.03), base, inv(0), 'live'), loaded = plan(E(0.5, 0.03), base, inv(6), 'live');
+assert.ok(wide.half > calm.half + 0.04 && loaded.half > calm.half + 0.02, 'spread widens with uncertainty and with inventory');
+assert.ok(Math.abs(calm.halfParts!.base + calm.halfParts!.uncertainty + calm.halfParts!.inventory - calm.half) < 1e-12);
 console.log('quoter ok');

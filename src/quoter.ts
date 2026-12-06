@@ -40,9 +40,9 @@ export function swapToTarget(rYes: bigint, rNo: bigint, targetRatio: number): { 
 export function plan(est: Estimate, pool: PoolState, inv: Inventory, mode: Mode, prm: Params = DEFAULTS): Plan {
   const reasons: string[] = [];
   const skew = Math.max(-1, Math.min(1, inv.netHbar / prm.invCapHbar));
-  const half = prm.baseHalf + prm.sigmaK * est.sigma + 0.01 * Math.abs(skew);
+  const halfParts = { base: prm.baseHalf, uncertainty: prm.sigmaK * est.sigma, inventory: 0.03 * Math.abs(skew) }, half = halfParts.base + halfParts.uncertainty + halfParts.inventory;
   const targetP = Math.max(0.02, Math.min(0.98, est.p - 0.5 * half * skew));
-  const base = { marketId: est.marketId, ts: est.ts, estimate: est, pool, inventory: inv, half, targetP };
+  const base = { marketId: est.marketId, ts: est.ts, estimate: est, pool, inventory: inv, half, halfParts, targetP };
   const hold = (why: string): Plan => ({ ...base, op: 'HOLD', sizeHbar: 0, reasons: [...reasons, why] });
 
   if (est.sigma >= prm.pullSigma) {

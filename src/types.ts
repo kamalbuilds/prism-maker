@@ -3,8 +3,11 @@ import type { Address } from 'viem';
 export type Op = 'HOLD' | 'REPRICE' | 'WIDEN' | 'PULL' | 'RESTORE';
 
 export interface Headline { title: string; url: string; publishedSec: number; publisher: string; }
+export interface NewsLead { title: string; url: string; publisher: string; lean: -1 | 0 | 1; ageHours: number; }
 export interface NewsSignal {
   asset: string; ts: number; sinceSec: number; headlines: Headline[];
+  /** the headline that carries the most weight in the tilt and event risk */
+  lead: NewsLead | null;
   /** 0..1 chance a scheduled or breaking event makes the model price a poor guide */
   eventRisk: number;
   /** -1..1 directional lean of the headlines toward a higher price */
@@ -24,6 +27,10 @@ export interface Estimate {
   p: number;
   /** uncertainty band on p: vol uncertainty, venue disagreement, event risk */
   sigma: number;
+  /** stated confidence 0..1 and the 80% interval around p */
+  confidence: number; pLo: number; pHi: number;
+  /** backtested shrink applied to the model probability, with its Brier scores */
+  calibration: { k: number; brierRaw: number; brierCalibrated: number; n: number } | null;
   sources: string[];
 }
 
@@ -40,7 +47,7 @@ export interface Inventory { yes: bigint; no: bigint; /** HBAR value of net YES 
 
 export interface Plan {
   op: Op; marketId: string; ts: number; estimate: Estimate; pool: PoolState; inventory: Inventory;
-  half: number; targetP: number;
+  half: number; halfParts?: { base: number; uncertainty: number; inventory: number }; targetP: number;
   /** HBAR value of the action, what the caps are applied to */
   sizeHbar: number;
   swap?: { from: 'YES' | 'NO'; amountIn: bigint };

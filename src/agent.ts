@@ -1,7 +1,8 @@
 import 'dotenv/config';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { combine, prismReference, realisedVol, spotPrice } from './estimator.js';
+import { combine, hourlyCloses, prismReference, realisedVol, spotPrice } from './estimator.js';
+import { calibrate, IDENTITY, type Calibration } from './calibration.js';
 import { fetchPaidNews } from './news/client.js';
 import { judgeConfigured, review } from './judge.js';
 import { act, limitsFromEnv, readMode } from './guard.js';
@@ -13,7 +14,7 @@ import { txLink } from './venue/chain.js';
 import type { NewsSignal, Plan } from './types.js';
 
 const FILE = process.env.AGENT_STATE_FILE || 'data/agent.json';
-interface Saved { lastFillTs: string; lastNewsAt: number; lastNewsSpot: number; news: NewsSignal | null; pending?: { id: string; plan: any }; cycles: number; lastVeto?: { op: string; cycle: number }; lastCap?: number; }
+interface Saved { calibration?: { at: number; cal: Calibration }; newsMove?: { cycle: number; delta: number; lead: unknown }; lastFillTs: string; lastNewsAt: number; lastNewsSpot: number; news: NewsSignal | null; pending?: { id: string; plan: any }; cycles: number; lastVeto?: { op: string; cycle: number }; lastCap?: number; }
 const load = (): Saved => (existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')) : { lastFillTs: '0', lastNewsAt: 0, lastNewsSpot: 0, news: null, cycles: 0 });
 const save = (s: Saved) => { mkdirSync(dirname(FILE), { recursive: true }); writeFileSync(FILE, JSON.stringify(s, null, 1)); };
 const ser = (p: Plan) => JSON.parse(JSON.stringify(p, (_, v) => (typeof v === 'bigint' ? { $big: v.toString() } : v)));
@@ -27,26 +28,37 @@ export async function cycle(o: Opts) {
   const st = load(), m = await getMarket(BigInt(o.marketId));
   const [spot, vol] = await Promise.all([spotPrice(), realisedVol()]);
   const prism = await prismReference(spot, vol).catch(() => null);
+  // the model is re-scored against the last 12 days of hourly closes every hour; its Brier-optimal shrink is applied to every quote
+  if (!st.calibration || Date.now() - st.calibration.at > 3600_000) {
+    const cal = await hourlyCloses().then(c => calibrate(c)).catch(() => IDENTITY);
+    st.calibration = { at: Date.now(), cal };
+    if (cal.n) console.log(`[calibration] k=${cal.k} brier raw ${cal.brierRaw.toFixed(4)} calibrated ${cal.brierCalibrated.toFixed(4)} coin flip 0.25 over ${cal.n} scored questions`);
+  }
+  const cal = st.calibration.cal;
 
   // news is bought when it is due, or when spot has moved enough that the last headlines may be stale
   const moved = st.lastNewsSpot > 0 && Math.abs(spot / st.lastNewsSpot - 1) >= o.newsSpotMove;
   if (!st.news || st.cycles % o.newsEveryCycles === 0 || moved) {
     const r = await fetchPaidNews(Math.floor(Date.now() / 1000) - 24 * 3600);
     if (r.ok) {
-      st.news = r.signal; st.lastNewsAt = Date.now(); st.lastNewsSpot = spot;
-      const s = await log(topic, { t: 'news', marketId: o.marketId, reason: r.signal.rationale, data: { paid: r.signal.payment, tilt: r.signal.tilt, eventRisk: r.signal.eventRisk, headlines: r.signal.headlines.slice(0, 6).map(h => h.title), trigger: moved ? 'spot move' : 'schedule' } });
-      console.log(`[news] paid ${r.signal.payment?.explorerUrl} | ${r.signal.rationale} | hcs #${s.sequence}`);
+      // what the headlines did to the estimate: the same inputs scored without and with this purchase
+      const before = combine(spot, m.strike, m.expiry, vol, prism, st.news, o.marketId, undefined, cal), after = combine(spot, m.strike, m.expiry, vol, prism, r.signal, o.marketId, undefined, cal);
+      const delta = { pBefore: before.p, pAfter: after.p, delta: +(after.p - before.p).toFixed(4), sigmaBefore: before.sigma, sigmaAfter: after.sigma, sigmaDelta: +(after.sigma - before.sigma).toFixed(4) };
+      st.news = r.signal; st.lastNewsAt = Date.now(); st.lastNewsSpot = spot; st.newsMove = { cycle: st.cycles, delta: delta.delta, lead: r.signal.lead };
+      const lead = r.signal.lead, why = lead ? `lead headline (${lead.lean > 0 ? 'bullish' : lead.lean < 0 ? 'bearish' : 'neutral'}, ${lead.ageHours}h old): "${lead.title.slice(0, 140)}"` : 'no headlines';
+      const s = await log(topic, { t: 'news', marketId: o.marketId, reason: `${why}. p ${delta.pBefore.toFixed(3)} to ${delta.pAfter.toFixed(3)} (${delta.delta >= 0 ? '+' : ''}${delta.delta.toFixed(3)}), sigma ${delta.sigmaBefore.toFixed(3)} to ${delta.sigmaAfter.toFixed(3)}`, data: { paid: r.signal.payment, tilt: r.signal.tilt, eventRisk: r.signal.eventRisk, lead, ...delta, headlines: r.signal.headlines.slice(0, 6).map(h => h.title), trigger: moved ? 'spot move' : 'schedule' } });
+      console.log(`[news] paid ${r.signal.payment?.explorerUrl} | ${why} | dp ${delta.delta} | hcs #${s.sequence}`);
     } else console.warn(`[news] skipped (${r.reason}): ${r.detail}`);
   }
 
-  const est = combine(spot, m.strike, m.expiry, vol, prism, st.news, o.marketId);
+  const est = combine(spot, m.strike, m.expiry, vol, prism, st.news, o.marketId, undefined, cal);
   const pool = await readPool(o.marketId), inv = await readInventory(pool);
   const limits = limitsFromEnv();
   const out: { plan?: Plan; result?: string } = {};
 
   // fills first: anyone but the maker trading against the quotes
   for (const f of await readFills(pool.pair, pool.yesToken, pool.noToken, st.lastFillTs)) {
-    const s = await log(topic, { t: 'fill', marketId: o.marketId, reason: `${f.noIn > 0n ? 'NO in, YES out' : 'YES in, NO out'} against the pool`, data: { tx: f.txHash, hashscan: txLink(f.txHash), trader: f.trader, yesIn: f.yesIn, noIn: f.noIn, yesOut: f.yesOut, noOut: f.noOut, poolP: pool.poolP, p: est.p } });
+    const s = await log(topic, { t: 'fill', marketId: o.marketId, reason: `${f.noIn > 0n ? 'NO in, YES out' : 'YES in, NO out'} against the pool`, data: { tx: f.txHash, hashscan: txLink(f.txHash), trader: f.trader, stakePools: { yes: pool.yesPool, no: pool.noPool }, yesIn: f.yesIn, noIn: f.noIn, yesOut: f.yesOut, noOut: f.noOut, poolP: pool.poolP, p: est.p } });
     st.lastFillTs = f.consensusTs; console.log(`[fill] ${txLink(f.txHash)} hcs #${s.sequence}`);
   }
 
@@ -55,11 +67,13 @@ export async function cycle(o: Opts) {
   out.plan = pl;
   console.log(`[cycle ${st.cycles}] p=${est.p.toFixed(3)} sigma=${est.sigma.toFixed(3)} pool=${pool.poolP.toFixed(3)} half=${pl.half.toFixed(3)} inv=${inv.netHbar.toFixed(2)}HBAR -> ${pl.op}${pl.sizeHbar ? ' ' + pl.sizeHbar.toFixed(2) + ' HBAR' : ''}`);
 
-  const base = { marketId: o.marketId, data: { estimate: { p: est.p, sigma: est.sigma, pModel: est.pModel, prism: est.pPrism, newsShift: est.newsShift, spot, strike: m.strike, vol }, pool: { p: pool.poolP, rYes: pool.rYes, rNo: pool.rNo, lpShare: pool.lpShare }, inventoryHbar: inv.netHbar, half: pl.half, targetP: pl.targetP } };
+  const trigger = st.newsMove && st.cycles - st.newsMove.cycle <= 1 && Math.abs(st.newsMove.delta) >= 0.005 ? { newsTrigger: { delta: st.newsMove.delta, lead: st.newsMove.lead } } : {};
+  const nt: any = (trigger as any).newsTrigger, whyNews = nt ? `; prompted by news: p moved ${nt.delta >= 0 ? '+' : ''}${Number(nt.delta).toFixed(3)} after "${String(nt.lead?.title ?? '').slice(0, 120)}"` : '';
+  const base = { marketId: o.marketId, data: { ...trigger, estimate: { p: est.p, sigma: est.sigma, confidence: est.confidence, pLo: est.pLo, pHi: est.pHi, pModel: est.pModel, prism: est.pPrism, newsShift: est.newsShift, spot, strike: m.strike, vol, calibration: est.calibration, prismRef: est.prismRef, prismWeightShift: est.prismRef ? 0.3 * (est.prismRef.odds - est.prismRef.modelP) : 0, pPriorToNews: est.p - est.newsShift }, halfParts: pl.halfParts, pool: { p: pool.poolP, rYes: pool.rYes, rNo: pool.rNo, lpShare: pool.lpShare }, inventoryHbar: inv.netHbar, half: pl.half, targetP: pl.targetP } };
   if (pl.op === 'HOLD') {
     const capped = pl.reasons.some(r => r.startsWith('inventory cap'));
     if (capped && !(st.lastCap !== undefined && st.cycles - st.lastCap < 5)) { st.lastCap = st.cycles; const s = await log(topic, { t: 'refusal', reason: pl.reasons.join('; '), ...base }); console.log(`[refusal] ${pl.reasons.join('; ')} | hcs #${s.sequence}`); }
-    else if (st.cycles % 5 === 0) await log(topic, { t: 'estimate', reason: pl.reasons.join('; '), ...base });
+    else if (st.cycles % 2 === 0) await log(topic, { t: 'estimate', reason: `p ${est.p.toFixed(3)} (80% interval ${est.pLo.toFixed(3)} to ${est.pHi.toFixed(3)}, confidence ${(est.confidence * 100).toFixed(0)}%), half-spread ${pl.half.toFixed(3)}; ${pl.reasons.join('; ')}`, ...base });
   } else {
     let verdict: { verdict: string; rationale: string; sha256: string; model: string } | null = null;
     if (!st.pending && judgeConfigured()) {
@@ -75,11 +89,11 @@ export async function cycle(o: Opts) {
       const r = await act(pl, limits, approvalId);
       if (r.status === 'executed' && r.outcome) {
         const t = pl.op === 'REPRICE' ? 'quote' : pl.op === 'RESTORE' ? 'restore' : pl.op === 'WIDEN' ? 'widen' : 'pull';
-        const s = await log(topic, { t, reason: pl.reasons.join('; '), ...base, data: { ...base.data, op: pl.op, sizeHbar: pl.sizeHbar, tx: r.outcome.txHash, hashscan: txLink(r.outcome.txHash), poolPBefore: r.outcome.poolPBefore, poolPAfter: r.outcome.poolPAfter, risk: verdict ?? undefined, approvalId } });
+        const s = await log(topic, { t, reason: pl.reasons.join('; ') + whyNews, ...base, data: { ...base.data, op: pl.op, sizeHbar: pl.sizeHbar, tx: r.outcome.txHash, hashscan: txLink(r.outcome.txHash), poolPBefore: r.outcome.poolPBefore, poolPAfter: r.outcome.poolPAfter, risk: verdict ?? undefined, approvalId } });
         console.log(`[${t}] ${pl.op} ${txLink(r.outcome.txHash)} pool ${r.outcome.poolPBefore.toFixed(3)} -> ${r.outcome.poolPAfter.toFixed(3)} | hcs #${s.sequence}`);
         delete st.pending; out.result = r.status;
       } else {
-        const s = await log(topic, { t: r.status === 'pending_approval' ? 'approval' : 'refusal', reason: r.reason, ...base, data: { ...base.data, op: pl.op, sizeHbar: pl.sizeHbar, status: r.status, approvalId: r.approvalId, risk: verdict ?? undefined } });
+        const s = await log(topic, { t: r.status === 'pending_approval' ? 'approval' : 'refusal', reason: r.reason + whyNews, ...base, data: { ...base.data, op: pl.op, sizeHbar: pl.sizeHbar, status: r.status, approvalId: r.approvalId, risk: verdict ?? undefined } });
         console.log(`[${r.status}] ${r.reason} | hcs #${s.sequence}`);
         if (r.status === 'pending_approval') st.pending = { id: r.approvalId!, plan: ser(pl) }; else delete st.pending;
         out.result = r.status;
