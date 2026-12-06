@@ -334,8 +334,9 @@ a { color: inherit; }
   .head-r { flex-direction: row; flex-wrap: wrap; align-items: center; }
   .head-r .btn { height: 30px; padding: 0 12px; }
   .title { font-size: 22px; }
-  .strip { display: flex; overflow-x: auto; gap: var(--space-6); scrollbar-width: none; }
-  .strip > div { flex: none; }
+  .strip { grid-template-columns: repeat(3, minmax(0, 1fr)); justify-content: stretch; gap: var(--space-3) var(--space-4); }
+  .strip .sub { display: none; }
+  .strip dd { font-size: 15px; }
   .lim-row { grid-template-columns: minmax(0, 1fr); }
   .proof { columns: 1; }
   .board .fig { font-size: 28px; }
