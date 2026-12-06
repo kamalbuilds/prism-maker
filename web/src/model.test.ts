@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fixture from './model.fixture.json' with { type: 'json' };
-import { build, countdown, detailOf, kindOf, newsOf, quoteMode, series, type State } from './model';
+import { build, countdown, detailOf, fold, groupCount, inGroup, kindOf, newsOf, quoteMode, series, tapeRows, type State } from './model';
 
 const s = fixture as unknown as State;
 
@@ -37,6 +37,22 @@ assert.equal(n.hbar, 0.05);
 // detail rows for a fill and for a veto
 assert.match(detailOf(s.log.find(l => l.t === 'fill')!).rows[0][1], /in, .* out/);
 assert.ok((detailOf(s.log.find(l => l.t === 'veto')!).text ?? '').length > 80);
+
+// tab counters come from the topic-wide counts, and folding keeps every seq reachable
+const c = { ...s, counts: { fill: 7, veto: 4, refusal: 1, approval: 2, news: 23, estimate: 73, boot: 18, pull: 2, restore: 1, quote: 2 } };
+assert.equal(groupCount(c, 'fills'), 7);
+assert.equal(groupCount(c, 'stops'), 7);
+assert.equal(groupCount(c, 'news'), 23);
+assert.equal(groupCount(c, 'key'), 7 + 4 + 1 + 2 + 23 + 2 + 1);
+assert.equal(groupCount(c, 'all'), 133);
+const holds = tapeRows(s).filter(l => kindOf(l) === 'hold');
+const run = fold(holds, null);
+assert.ok(run.length < holds.length && run.reduce((n, r) => n + r.n, 0) === holds.length, 'consecutive holds fold into counted rows');
+assert.ok(fold(holds, holds[1].seq).length > run.length, 'the open row is never folded away');
+const keyRows = fold(tapeRows(s).filter(l => inGroup(kindOf(l), 'key')), null);
+assert.ok(keyRows.slice(0, 10).some(r => ['fill', 'veto'].includes(kindOf(r.l))), 'first ten key rows include a fill or veto');
+const sp = (n: number) => ({ seq: n, at: n, t: 'boot', reason: 'Start', link: '', data: { limits: { perActionCapHbar: 1 } } });
+assert.equal(fold([sp(9), { ...s.log[0], seq: 8, t: 'estimate' }, sp(7), sp(6)], null).length, 2, 'Start rows with the same limits fold into the newest');
 
 assert.equal(countdown(90061, 0), '1d 1h 1m');
 console.log('model: ok,', pts.length, 'points,', s.log.length, 'log rows');

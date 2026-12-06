@@ -121,8 +121,7 @@ export function News({ s, now }: { s: State; now: number }) {
 }
 
 export function RiskDesk({ s }: { s: State }) {
-  const rulings = s.log.filter(l => l.data?.risk?.verdict);
-  const agreed = rulings.filter(l => l.data.risk.verdict === 'agree').length, vetoed = rulings.length - agreed;
+  const agreed = s.rulings?.agreed ?? 0, vetoed = s.counts.veto ?? 0;
   const r = s.ruling;
   return (
     <Panel id="risk" title="Risk desk" note={s.guardrails ? 'A second model (' + s.guardrails.riskDesk + ') approves or vetoes each move before it reaches the chain.' : 'A second model approves or vetoes each move before it reaches the chain.'}>

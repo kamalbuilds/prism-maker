@@ -280,7 +280,7 @@ a { color: inherit; }
 .trow-btn:hover, .trow--open .trow-btn { background: var(--raised); }
 .trow-btn:focus-visible { outline-offset: -2px; }
 .trow-top { display: flex; align-items: center; gap: 10px; }
-.trow-seq, .trow-time { color: var(--muted); font-size: 12px; }
+.trow-seq, .trow-time, .trow-run { color: var(--muted); font-size: 12px; }
 .trow-top .chip { margin-left: auto; }
 .trow-reason { color: var(--text-2); font-size: 13px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .trow--open .trow-reason { -webkit-line-clamp: unset; display: block; }

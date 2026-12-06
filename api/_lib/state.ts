@@ -44,6 +44,9 @@ async function readPool(marketId: bigint) {
   return { m, pool };
 }
 
+/** Entry types rare enough to carry in full beside the latest 60, so every tape filter lists as many rows as its counter says. */
+const NOTABLE = new Set(['fill', 'veto', 'refusal', 'approval', 'pull', 'restore', 'news']);
+
 async function compute() {
   const marketId = BigInt(process.env.PM_MARKET_ID || '11'), topic = topicIdFor('testnet') ?? null;
   const owner = process.env.OWNER_TESTNET_ACCOUNT_ID || '0.0.11757504';
@@ -93,7 +96,7 @@ async function compute() {
     venues: venues ?? [], scoreboard, guardrails: boot ?? null, usage, quoteState, heartbeat, evidence,
     ruling: veto ? { seq: veto.seq, at: veto.at, reason: veto.reason, verdict: ((veto.data as any)?.risk?.verdict ?? 'veto'), link: veto.link } : null,
     topic: topic ? { id: topic, url: `${HASHSCAN}/topic/${topic}`, mirror: `${MIRROR}/api/v1/topics/${topic}/messages?order=desc&limit=10` } : null,
-    log: log.reverse().slice(0, 60), counts: log.reduce<Record<string, number>>((a, x) => ((a[x.t] = (a[x.t] ?? 0) + 1), a), {}),
+    log: log.reverse().slice(0, 60), notable: [...log].filter(x => NOTABLE.has(x.t)), rulings: { agreed: log.filter(x => (x.data as any)?.risk?.verdict === 'agree').length, vetoed: log.filter(x => { const v = (x.data as any)?.risk?.verdict; return v && v !== 'agree'; }).length }, counts: log.reduce<Record<string, number>>((a, x) => ((a[x.t] = (a[x.t] ?? 0) + 1), a), {}),
   };
 }
 

@@ -16,12 +16,15 @@ export interface State {
   ruling: { seq: number; at: number; reason: string; verdict: string; link: string } | null;
   topic: { id: string; url: string; mirror: string } | null;
   log: Log[];
+  /** Every fill, stop, pull, restore and paid news entry on the topic, newest first, beside the latest 60 in log. */
+  notable?: Log[];
+  rulings?: { agreed: number; vetoed: number };
   counts: Record<string, number>;
 }
 
 export type Tone = 'neutral' | 'stop' | 'caution';
 export type Kind = 'hold' | 'requote' | 'fill' | 'veto' | 'refusal' | 'widen' | 'pull' | 'restore' | 'approval' | 'news' | 'start';
-export type Group = 'all' | 'moves' | 'fills' | 'stops' | 'news';
+export type Group = 'key' | 'all' | 'moves' | 'fills' | 'stops' | 'news';
 
 export const KIND: Record<Kind, { label: string; tone: Tone; group: Group }> = {
   hold: { label: 'Hold', tone: 'neutral', group: 'moves' },
@@ -36,8 +39,9 @@ export const KIND: Record<Kind, { label: string; tone: Tone; group: Group }> = {
   news: { label: 'Paid news', tone: 'neutral', group: 'news' },
   start: { label: 'Start', tone: 'neutral', group: 'moves' },
 };
+const KEY = new Set<Kind>(['fill', 'veto', 'refusal', 'approval', 'pull', 'widen', 'restore', 'news']);
 export const GROUPS: { id: Group; label: string }[] = [
-  { id: 'all', label: 'All' }, { id: 'moves', label: 'Moves' }, { id: 'fills', label: 'Fills' }, { id: 'stops', label: 'Stops' }, { id: 'news', label: 'News' },
+  { id: 'key', label: 'Key' }, { id: 'all', label: 'All' }, { id: 'moves', label: 'Moves' }, { id: 'fills', label: 'Fills' }, { id: 'stops', label: 'Stops' }, { id: 'news', label: 'News' },
 ];
 
 /** The agent logs a widen as t "pull" with op WIDEN; the op is the truth. */
@@ -55,6 +59,37 @@ export function kindOf(l: Log): Kind {
     case 'pull': return l.data?.op === 'PULL' ? 'pull' : 'widen';
     default: return 'hold';
   }
+}
+
+export const inGroup = (k: Kind, g: Group) => (g === 'all' ? true : g === 'key' ? KEY.has(k) : KIND[k].group === g);
+
+/** Tape rows: the latest log window plus every notable entry on the topic, newest first. */
+export function tapeRows(s: State): Log[] {
+  const by = new Map<number, Log>();
+  for (const l of [...(s.notable ?? []), ...s.log]) by.set(l.seq, l);
+  return [...by.values()].sort((a, b) => b.seq - a.seq);
+}
+
+/** A tab's counter, read from the topic-wide counts so it equals what the page's record says. */
+export const groupCount = (s: State, g: Group) => Object.entries(s.counts).reduce((n, [t, c]) => n + (inGroup(kindOf({ t, data: null } as Log), g) ? c : 0), 0);
+
+export interface Run { l: Log; n: number; from: number; note: string }
+/** Consecutive Hold or paid news rows become one row with a count, and Start rows that repeat the same limits fold into the newest. The row held open is never folded. */
+export function fold(rows: Log[], keep: number | null): Run[] {
+  const out: Run[] = [], starts = new Map<string, Run>();
+  for (const l of rows) {
+    const k = kindOf(l), prev = out[out.length - 1];
+    if (k === 'start' && l.seq !== keep) {
+      const sig = JSON.stringify(l.data?.limits ?? null), head = starts.get(sig);
+      if (head) { head.n++; head.from = l.seq; head.note = head.n + ' starts, same limits'; continue; }
+      const run = { l, n: 1, from: l.seq, note: '' }; starts.set(sig, run); out.push(run); continue;
+    }
+    if ((k === 'hold' || k === 'news') && prev && kindOf(prev.l) === k && l.seq !== keep && prev.l.seq !== keep) {
+      prev.n++; prev.from = l.seq; prev.note = prev.n + (k === 'hold' ? ' holds' : ' purchases') + ', #' + prev.from + ' to #' + prev.l.seq; continue;
+    }
+    out.push({ l, n: 1, from: l.seq, note: '' });
+  }
+  return out;
 }
 
 export interface Pt { seq: number; at: number; kind: Kind; reason: string; agent: number | null; pool: number | null; venue: number | null; sigma: number | null; carried: boolean }
