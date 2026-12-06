@@ -16,13 +16,13 @@ export async function spotPrice(asset = 'HBAR'): Promise<number> {
   const r: any = await fetch(`https://api.coinbase.com/v2/prices/${asset}-USD/spot`, { signal: AbortSignal.timeout(15_000) }).then(x => x.json());
   const p = Number(r?.data?.amount); if (!(p > 0)) throw new Error('no spot for ' + asset); return p;
 }
-/** Annualised volatility from the last 300 hourly candles. */
+/** Annualised volatility: exponentially weighted hourly returns (lambda 0.97, half-life about 23h) over the last 300 candles, so a regime change shows up within a day. */
 export async function realisedVol(asset = 'HBAR'): Promise<number> {
   const c: number[][] = await fetch(`https://api.exchange.coinbase.com/products/${asset}-USD/candles?granularity=3600`, { signal: AbortSignal.timeout(15_000) }).then(x => x.json()) as any;
   const closes = c.sort((a, b) => a[0] - b[0]).map(x => x[4]); if (closes.length < 48) throw new Error('not enough candles');
   const r = closes.slice(1).map((v, i) => Math.log(v / closes[i]));
-  const m = r.reduce((a, b) => a + b, 0) / r.length;
-  return Math.sqrt(r.reduce((a, b) => a + (b - m) ** 2, 0) / (r.length - 1)) * Math.sqrt(24 * 365);
+  let w = 1, sw = 0, s2 = 0; for (let i = r.length - 1; i >= 0; i--) { s2 += w * r[i] * r[i]; sw += w; w *= 0.97; }
+  return Math.sqrt(s2 / sw) * Math.sqrt(24 * 365);
 }
 
 const PRISM = process.env.PRISM_API || 'https://prism.market';

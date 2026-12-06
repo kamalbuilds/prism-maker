@@ -20,7 +20,7 @@ You can only agree or veto; you can never raise the size or change the side.
 Answer with one JSON object and nothing else: {"verdict":"agree"|"veto","rationale":"<at most 2 sentences citing the numbers>"}`;
 
 const brief = (pl: Plan, news: NewsSignal | null) => JSON.stringify({
-  market: { id: pl.marketId, asset: pl.estimate.asset, spot: pl.estimate.spot, strike: pl.estimate.strike, hoursLeft: +((pl.estimate.expiry - pl.estimate.ts) / 3600).toFixed(1), realisedVolAnn: +pl.estimate.sigmaAnn.toFixed(2) },
+  market: { id: pl.marketId, asset: pl.estimate.asset, spot: pl.estimate.spot, strike: pl.estimate.strike, hoursLeft: +((pl.estimate.expiry - pl.estimate.ts) / 3600).toFixed(1), realisedVolAnn: +pl.estimate.sigmaAnn.toFixed(2), volMethod: 'exponentially weighted hourly returns, half-life about 23h, so it already reflects the last day of price action' },
   estimate: { pModel: +pl.estimate.pModel.toFixed(3), prismOdds: pl.estimate.pPrism === null ? null : +pl.estimate.pPrism.toFixed(3), prismQuestion: pl.estimate.prismRef?.question ?? null, newsShift: +pl.estimate.newsShift.toFixed(3), p: +pl.estimate.p.toFixed(3), sigma: +pl.estimate.sigma.toFixed(3) },
   pool: { impliedP: +pl.pool.poolP.toFixed(3), halfSpread: +pl.half.toFixed(3), targetP: +pl.targetP.toFixed(3) },
   inventory: { netPayoutSkewHbar: +pl.inventory.netHbar.toFixed(2) },
