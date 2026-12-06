@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import { DEFAULTS, impliedP, plan, ratioFor, swapToTarget, payoutSkewHbar } from '../src/quoter.js';
+import type { Estimate, Inventory, PoolState } from '../src/types.js';
+const E = (p: number, sigma: number): Estimate => ({ ts: 1, marketId: '1', asset: 'HBAR', spot: 0.05, strike: 0.05, expiry: 9, sigmaAnn: 1, pModel: p, pPrism: null, prismRef: null, newsShift: 0, p, sigma, sources: [] });
+const pool = (rY: bigint, rN: bigint): PoolState => ({ pair: '0x0000000000000000000000000000000000000001', rYes: rY, rNo: rN, poolP: impliedP(rY, rN, 800_000_000n, 800_000_000n), yesPool: 800_000_000n, noPool: 800_000_000n, lpShare: 1 });
+const inv = (n: number): Inventory => ({ yes: 0n, no: 0n, netHbar: n });
+assert.ok(Math.abs(impliedP(700n, 700n, 8n, 8n) - 0.5) < 1e-9);
+assert.ok(impliedP(700n, 300n, 8n, 8n) < 0.5 && impliedP(300n, 700n, 8n, 8n) > 0.5, 'less NO per YES means YES is cheaper');
+// swap lands on target
+const s = swapToTarget(700_000_000n, 700_000_000n, ratioFor(0.7, 800_000_000n, 800_000_000n))!; assert.equal(s.from, 'NO');
+const y2 = 700_000_000 * 700_000_000 / (700_000_000 + Number(s.amountIn) * 0.997); const n2 = 700_000_000 + Number(s.amountIn) * 0.997;
+assert.ok(Math.abs(impliedP(BigInt(Math.round(y2)), BigInt(Math.round(n2)), 800_000_000n, 800_000_000n) - 0.7) < 0.002, 'swap hits the target price');
+const base = pool(700_000_000n, 700_000_000n);
+assert.equal(plan(E(0.5, 0.03), base, inv(0), 'live').op, 'HOLD', 'inside the band holds');
+const rp = plan(E(0.62, 0.03), base, inv(0), 'live'); assert.equal(rp.op, 'REPRICE'); assert.equal(rp.swap!.from, 'NO');
+assert.ok(rp.sizeHbar <= DEFAULTS.maxActionHbar + 1e-9);
+assert.equal(plan(E(0.38, 0.03), base, inv(0), 'live').swap!.from, 'YES');
+assert.equal(plan(E(0.5, 0.25), base, inv(0), 'live').op, 'WIDEN');
+assert.equal(plan(E(0.5, 0.35), base, inv(0), 'live').op, 'PULL');
+assert.equal(plan(E(0.5, 0.35), base, inv(0), 'pulled').op, 'HOLD');
+assert.equal(plan(E(0.5, 0.25), base, inv(0), 'pulled').op, 'HOLD', 'hysteresis: still above the restore level');
+assert.equal(plan(E(0.5, 0.03), base, inv(0), 'pulled').op, 'RESTORE');
+assert.equal(plan(E(0.5, 0.03), base, inv(0), 'widened').op, 'RESTORE');
+const capped = plan(E(0.75, 0.03), base, inv(5.9), 'live'); assert.equal(capped.op, 'HOLD'); assert.match(capped.reasons.join(), /inventory cap/);
+assert.ok(plan(E(0.5, 0.03), base, inv(5), 'live').targetP < 0.5, 'long inventory leans the target down');
+assert.ok(Math.abs(payoutSkewHbar(100_000_000n, 100_000_000n, 800_000_000n, 800_000_000n)) < 1e-9);
+console.log('quoter ok');

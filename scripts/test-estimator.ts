@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import { combine, pAbove, Phi } from '../src/estimator.js';
+assert.ok(Math.abs(Phi(0) - 0.5) < 1e-6 && Math.abs(Phi(1.96) - 0.975) < 1e-3);
+assert.ok(Math.abs(pAbove(0.05, 0.05, 0.8, 86400) - 0.5) < 0.01, 'at the money is a coin flip');
+assert.ok(pAbove(0.06, 0.05, 0.8, 86400) > 0.9 && pAbove(0.04, 0.05, 0.8, 86400) < 0.1);
+assert.equal(pAbove(0.05, 0.049, 0.8, 0), 1);
+const now = 1_800_000_000;
+const base = combine(0.05, 0.05, now + 86400, 0.8, null, null, '1', now);
+const up = combine(0.05, 0.05, now + 86400, 0.8, null, { asset: 'HBAR', ts: now, sinceSec: now - 3600, headlines: [1, 2, 3].map(i => ({ title: 'a' + i, url: '', publishedSec: now, publisher: '' })), eventRisk: 0.5, tilt: 1, rationale: '', payment: null }, '1', now);
+assert.ok(up.p > base.p + 0.07 && up.sigma > base.sigma, 'bullish paid news raises p and widens sigma');
+const crowd = combine(0.05, 0.05, now + 86400, 0.8, { question: '', strike: 0.05, expiry: now + 86400, odds: 0.8, modelP: 0.5, marketId: '' }, null, '1', now);
+assert.ok(crowd.p > base.p + 0.08 && crowd.sigma > base.sigma, 'a venue that disagrees moves p and widens sigma');
+console.log('estimator ok');

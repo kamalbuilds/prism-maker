@@ -1,0 +1,97 @@
+import 'dotenv/config';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { combine, prismReference, realisedVol, spotPrice } from './estimator.js';
+import { fetchPaidNews } from './news/client.js';
+import { judgeConfigured, review } from './judge.js';
+import { act, limitsFromEnv, readMode } from './guard.js';
+import { log, msgLink, readTopic, topicIdFor } from './hcs.js';
+import { readFills, readInventory, readPool } from './market.js';
+import { plan as makePlan } from './quoter.js';
+import { getMarket } from './venue/predera.js';
+import { txLink } from './venue/chain.js';
+import type { NewsSignal, Plan } from './types.js';
+
+const FILE = process.env.AGENT_STATE_FILE || 'data/agent.json';
+interface Saved { lastFillTs: string; lastNewsAt: number; lastNewsSpot: number; news: NewsSignal | null; pending?: { id: string; plan: any }; cycles: number; lastVeto?: { op: string; cycle: number }; }
+const load = (): Saved => (existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')) : { lastFillTs: '0', lastNewsAt: 0, lastNewsSpot: 0, news: null, cycles: 0 });
+const save = (s: Saved) => { mkdirSync(dirname(FILE), { recursive: true }); writeFileSync(FILE, JSON.stringify(s, null, 1)); };
+const ser = (p: Plan) => JSON.parse(JSON.stringify(p, (_, v) => (typeof v === 'bigint' ? { $big: v.toString() } : v)));
+const de = (o: any): Plan => JSON.parse(JSON.stringify(o), (_, v) => (v && typeof v === 'object' && '$big' in v ? BigInt(v.$big) : v));
+
+export interface Opts { marketId: string; newsEveryCycles: number; newsSpotMove: number; }
+
+/** One pass: estimate, plan, risk desk, guarded act, log. Returns what happened for the caller to print. */
+export async function cycle(o: Opts) {
+  const topic = topicIdFor(); if (!topic) throw new Error('HCS_TESTNET_TOPIC_ID missing: run pnpm topic');
+  const st = load(), m = await getMarket(BigInt(o.marketId));
+  const [spot, vol] = await Promise.all([spotPrice(), realisedVol()]);
+  const prism = await prismReference(spot, vol).catch(() => null);
+
+  // news is bought when it is due, or when spot has moved enough that the last headlines may be stale
+  const moved = st.lastNewsSpot > 0 && Math.abs(spot / st.lastNewsSpot - 1) >= o.newsSpotMove;
+  if (!st.news || st.cycles % o.newsEveryCycles === 0 || moved) {
+    const r = await fetchPaidNews(Math.floor(Date.now() / 1000) - 24 * 3600);
+    if (r.ok) {
+      st.news = r.signal; st.lastNewsAt = Date.now(); st.lastNewsSpot = spot;
+      const s = await log(topic, { t: 'news', marketId: o.marketId, reason: r.signal.rationale, data: { paid: r.signal.payment, tilt: r.signal.tilt, eventRisk: r.signal.eventRisk, headlines: r.signal.headlines.slice(0, 6).map(h => h.title), trigger: moved ? 'spot move' : 'schedule' } });
+      console.log(`[news] paid ${r.signal.payment?.explorerUrl} | ${r.signal.rationale} | hcs #${s.sequence}`);
+    } else console.warn(`[news] skipped (${r.reason}): ${r.detail}`);
+  }
+
+  const est = combine(spot, m.strike, m.expiry, vol, prism, st.news, o.marketId);
+  const pool = await readPool(o.marketId), inv = await readInventory(pool);
+  const limits = limitsFromEnv();
+  const out: { plan?: Plan; result?: string } = {};
+
+  // fills first: anyone but the maker trading against the quotes
+  for (const f of await readFills(pool.pair, pool.yesToken, pool.noToken, st.lastFillTs)) {
+    const s = await log(topic, { t: 'fill', marketId: o.marketId, reason: `${f.noIn > 0n ? 'NO in, YES out' : 'YES in, NO out'} against the pool`, data: { tx: f.txHash, hashscan: txLink(f.txHash), trader: f.trader, yesIn: f.yesIn, noIn: f.noIn, yesOut: f.yesOut, noOut: f.noOut, poolP: pool.poolP, p: est.p } });
+    st.lastFillTs = f.consensusTs; console.log(`[fill] ${txLink(f.txHash)} hcs #${s.sequence}`);
+  }
+
+  let pl: Plan; let approvalId: string | undefined;
+  if (st.pending) { pl = de(st.pending.plan); approvalId = st.pending.id; } else pl = makePlan(est, pool, inv, readMode(o.marketId));
+  out.plan = pl;
+  console.log(`[cycle ${st.cycles}] p=${est.p.toFixed(3)} sigma=${est.sigma.toFixed(3)} pool=${pool.poolP.toFixed(3)} half=${pl.half.toFixed(3)} inv=${inv.netHbar.toFixed(2)}HBAR -> ${pl.op}${pl.sizeHbar ? ' ' + pl.sizeHbar.toFixed(2) + ' HBAR' : ''}`);
+
+  const base = { marketId: o.marketId, data: { estimate: { p: est.p, sigma: est.sigma, pModel: est.pModel, prism: est.pPrism, newsShift: est.newsShift, spot, strike: m.strike, vol }, pool: { p: pool.poolP, rYes: pool.rYes, rNo: pool.rNo, lpShare: pool.lpShare }, inventoryHbar: inv.netHbar, half: pl.half, targetP: pl.targetP } };
+  if (pl.op === 'HOLD') {
+    if (st.cycles % 5 === 0) await log(topic, { t: 'estimate', reason: pl.reasons.join('; '), ...base });
+  } else {
+    let verdict: { verdict: string; rationale: string; sha256: string; model: string } | null = null;
+    if (!st.pending && judgeConfigured()) {
+      try { verdict = await review(pl, st.news); } catch (e) { verdict = { verdict: 'veto', rationale: 'risk desk unreachable, vetoed: ' + (e as Error).message.slice(0, 100), sha256: '', model: 'none' }; }
+    }
+    if (verdict?.verdict === 'veto') {
+      // the same op vetoed again within five cycles is the same refusal: one log entry, not one per tick
+      if (st.lastVeto?.op === pl.op && st.cycles - st.lastVeto.cycle < 5) { console.log(`[veto repeated] ${pl.op}`); out.result = 'veto'; st.cycles++; save(st); return out; }
+      st.lastVeto = { op: pl.op, cycle: st.cycles };
+      const s = await log(topic, { t: 'veto', reason: verdict.rationale, ...base, data: { ...base.data, proposed: { op: pl.op, sizeHbar: pl.sizeHbar, payIn: pl.swap?.from }, risk: verdict } });
+      console.log(`[veto] ${verdict.rationale} | hcs #${s.sequence}`); out.result = 'veto';
+    } else {
+      const r = await act(pl, limits, approvalId);
+      if (r.status === 'executed' && r.outcome) {
+        const t = pl.op === 'REPRICE' ? 'quote' : pl.op === 'RESTORE' ? 'restore' : 'pull';
+        const s = await log(topic, { t, reason: pl.reasons.join('; '), ...base, data: { ...base.data, op: pl.op, sizeHbar: pl.sizeHbar, tx: r.outcome.txHash, hashscan: txLink(r.outcome.txHash), poolPBefore: r.outcome.poolPBefore, poolPAfter: r.outcome.poolPAfter, risk: verdict ?? undefined, approvalId } });
+        console.log(`[${t}] ${pl.op} ${txLink(r.outcome.txHash)} pool ${r.outcome.poolPBefore.toFixed(3)} -> ${r.outcome.poolPAfter.toFixed(3)} | hcs #${s.sequence}`);
+        delete st.pending; out.result = r.status;
+      } else {
+        const s = await log(topic, { t: r.status === 'pending_approval' ? 'approval' : 'refusal', reason: r.reason, ...base, data: { ...base.data, op: pl.op, sizeHbar: pl.sizeHbar, status: r.status, approvalId: r.approvalId, risk: verdict ?? undefined } });
+        console.log(`[${r.status}] ${r.reason} | hcs #${s.sequence}`);
+        if (r.status === 'pending_approval') st.pending = { id: r.approvalId!, plan: ser(pl) }; else delete st.pending;
+        out.result = r.status;
+      }
+    }
+  }
+  st.cycles++; save(st);
+  return out;
+}
+
+export async function run(o: Opts, intervalSec: number, maxCycles = Infinity) {
+  for (let i = 0; i < maxCycles; i++) {
+    try { await cycle(o); } catch (e) { console.error('[cycle error]', (e as Error).message); }
+    if (i + 1 < maxCycles) await new Promise(r => setTimeout(r, intervalSec * 1000));
+  }
+}
+export { msgLink, readTopic };

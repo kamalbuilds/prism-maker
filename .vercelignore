@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+.vercel
+.git
+.progress
+data
+node_modules
+web/dist
+web/design-research
+scripts
+gtm
+*.log
