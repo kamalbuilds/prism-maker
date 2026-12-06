@@ -195,7 +195,7 @@ export function Record({ s, now }: { s: State; now: number }) {
         <KV k="News purchases" v={<>{b.newsPurchases} <span className="unit">{b.x402SpentHbar.toFixed(2)} HBAR over x402</span></>} />
         <KV k="Decisions on HCS" v={b.hcsMessages} />
         <KV k="Spread edge captured" v={<>{b.edgeCapturedHbar.toFixed(3)} <span className="unit">HBAR on {b.edgeVolumeHbar.toFixed(3)} HBAR of volume</span></>} />
-        {h ? <KV k="Newest quote" v={<>{h.ageSec} <span className="unit">s old, entry #{h.lastQuoteSeq}</span></>} /> : null}
+        {h?.lastQuoteAt ? <KV k="Newest quote" v={<>{Math.max(0, Math.round(now - h.lastQuoteAt))} <span className="unit">s old, entry #{h.lastQuoteSeq}</span></>} /> : null}
       </dl>
       <p className="board-note">Edge is the fill price against the agent probability at fill time.</p>
     </Panel>

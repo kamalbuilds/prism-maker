@@ -315,6 +315,7 @@ a { color: inherit; }
 
 /* loading */
 .sk { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); animation: breathe 2.4s ease-in-out infinite; }
+.loading-note { margin: 0 0 var(--space-4); color: var(--text-2); font-size: 13px; }
 .sk--title { height: 64px; } .sk--line { height: 20px; width: 60%; } .sk--card { height: 220px; }
 
 .foot { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); padding: var(--space-6) var(--pad); border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }

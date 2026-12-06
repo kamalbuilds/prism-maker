@@ -5,7 +5,8 @@ export interface State {
   pool: { pair: string; p: number; bid: number; ask: number; rYes: number; rNo: number; pairUrl: string } | null;
   agent: { p: number; sigma: number; pModel: number; prism: number | null; newsShift: number; inventoryHbar: number; half: number; spot: number; confidence: number; pLo: number; pHi: number; calibration: { k: number; brierRaw: number; brierCalibrated: number; n: number } } | null;
   scoreboard: { fills: number; newsPurchases: number; x402SpentHbar: number; hcsMessages: number; edgeCapturedHbar: number; edgeFills: number; edgeVolumeHbar: number; asOf: number } | null;
-  heartbeat: { ageSec: number; lastQuoteSeq: number; fresh: boolean } | null;
+  heartbeat: { ageSec: number; lastQuoteAt: number | null; lastQuoteSeq: number; fresh: boolean } | null;
+  served?: { source: 'live' | 'last-good' | 'snapshot'; asOf: number; reason?: string };
   prism: { question: string; odds: number; modelP: number } | null;
   venues: { asset: string; question: string; strike: number; expiry: number; odds: number; modelP: number }[];
   guardrails: { limits: { perActionCapHbar: number; dailyCapHbar: number; approvalAboveHbar: number; invCapHbar: number }; quote: { widenSigma: number; pullSigma: number; widenBps: number }; x402: { dailyCapHbar: number; perPaymentCapTinybar: string; priceTinybar: string }; riskDesk: string } | null;

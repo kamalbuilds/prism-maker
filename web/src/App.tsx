@@ -7,7 +7,7 @@ import { Board, Calibration, CrossCheck, Estimate, Limits, Markets, News, Proof,
 import { KIND, ago, countdown, dayUtc, hhmm, hhmmss, kindOf, latestDecision, p3, quoteMode, series, stamp, type State } from './model';
 import { Chip, ExtLink, Panel, ext } from './ui';
 
-const REFRESH_MS = 20_000;
+const REFRESH_MS = 20_000, RETRY_MS = 4_000;
 const TABS = [['quote', 'Quote'], ['estimate', 'Estimate'], ['markets', 'Markets'], ['tape', 'Tape'], ['limits', 'Limits']] as const;
 
 function useState_() {
@@ -20,16 +20,20 @@ function useState_() {
   const load = useCallback(async () => {
     setBusy(true);
     try {
-      const r = await fetch('/api/state'), j = await r.json();
+      const r = await fetch('/api/state', { signal: AbortSignal.timeout(30_000) }), j = await r.json();
       if (!r.ok || j.error) throw new Error(j.error ?? 'HTTP ' + r.status);
       const next = j as State, ids = new Set(next.log.map(l => l.seq));
       if (seen.current) setFresh(new Set([...ids].filter(i => !seen.current!.has(i))));
       seen.current = ids;
       setS(next); setErr(''); setReadAt(Date.now() / 1000);
-    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); if (!seen.current) setTimeout(load, RETRY_MS); }
     finally { setBusy(false); }
   }, []);
-  useEffect(() => { load(); const t = setInterval(load, REFRESH_MS); return () => clearInterval(t); }, [load]);
+  useEffect(() => {
+    // the build-time read paints first; the live read replaces it the moment it lands
+    fetch('/state.snapshot.json').then(r => (r.ok ? r.json() : null)).then((j: State | null) => { if (j?.log && !seen.current) { setS(prev => prev ?? { ...j, served: { source: 'snapshot', asOf: j.scoreboard?.asOf ?? 0 } }); setReadAt(j.scoreboard?.asOf ?? 0); } }).catch(() => {});
+    load(); const t = setInterval(load, REFRESH_MS); return () => clearInterval(t);
+  }, [load]);
   return { s, err, readAt, fresh, busy, load };
 }
 
@@ -69,6 +73,7 @@ export default function App() {
         </div>
       </header>
       {err && s ? <p className="banner" role="alert">The last read failed ({err}). Showing the previous state from {ago(readAt, now)}.</p> : null}
+      {!err && s?.served && s.served.source !== 'live' ? <p className="banner" role="status">Showing the {s.served.source === 'snapshot' ? 'build snapshot' : 'last good read'} from {hhmmss(s.served.asOf)}. The live chain read is catching up.</p> : null}
       {!s ? <Loading err={err} retry={load} /> : <Desk s={s} now={now} fresh={fresh} picked={picked} setPicked={setPicked} clearPick={clearPick} />}
       <footer className="foot"><span>Prism Maker on Hedera testnet</span><a href="https://github.com/kamalbuilds/prism-maker" {...ext}>Source on GitHub</a><a href="#top">Back to top</a></footer>
     </div>
@@ -82,7 +87,7 @@ function Loading({ err, retry }: { err: string; retry: () => void }) {
         <Panel title="The chain read failed" note={err}><button type="button" className="btn" onClick={retry}>Read again</button></Panel>
       ) : (
         <>
-          <p className="sr" role="status">Reading Hedera testnet</p>
+          <p className="loading-note" role="status">Reading Hedera testnet. The first read takes a few seconds.</p>
           <div className="sk sk--title" /><div className="sk sk--line" /><div className="sk sk--card" /><div className="sk sk--card" />
         </>
       )}
