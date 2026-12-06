@@ -39,7 +39,7 @@ export async function associate(token: Address, role: Role) {
 
 export async function stake(id: bigint, yes: boolean, tinybar: bigint, role: Role) {
   const s = signer(role);
-  const hash = await s.wallet.writeContract({ address: PREDERA, abi, functionName: 'stake', args: [id, yes], value: tinybarToWei(tinybar), gas: 1_500_000n });
+  const hash = await s.wallet.writeContract({ address: PREDERA, abi, functionName: 'stake', args: [id, yes], value: tinybarToWei(tinybar), gas: 300_000n });
   await receipt(hash); return hash;
 }
 export const tokenAbi = erc20;

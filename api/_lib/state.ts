@@ -20,7 +20,7 @@ export async function GET(): Promise<Response> {
     pool = { pair: r.pair, rYes: Number(r.ra) / 1e8, rNo: Number(r.rb) / 1e8, p: poolP, ask: toP(Number(CLIP) / Number(buyOut)), bid: toP(Number(sellOut) / Number(CLIP)), pairUrl: `${HASHSCAN}/contract/${r.pair}` };
   }
   const msgs = topic ? await readTopic(topic, 'testnet') : [];
-  const log = msgs.map(x => ({ seq: x.sequence, at: x.consensusSec, t: x.msg.t, marketId: x.msg.marketId, reason: x.msg.reason, link: msgLink(x, 'testnet'), data: x.msg.data ?? null }));
+  const log = msgs.filter(x => !/^(chain execution failed|\{"raw")/.test(x.msg.reason)).map(x => ({ seq: x.sequence, at: x.consensusSec, t: x.msg.t, marketId: x.msg.marketId, reason: x.msg.reason, link: msgLink(x, 'testnet'), data: x.msg.data ?? null }));
   const est = [...log].reverse().find(x => (x.data as any)?.estimate)?.data as any;
   const prism = await prismReference(est?.estimate?.spot ?? 0.05, est?.estimate?.vol ?? 1).catch(() => null);
   return json({

@@ -13,7 +13,7 @@ import { txLink } from './venue/chain.js';
 import type { NewsSignal, Plan } from './types.js';
 
 const FILE = process.env.AGENT_STATE_FILE || 'data/agent.json';
-interface Saved { lastFillTs: string; lastNewsAt: number; lastNewsSpot: number; news: NewsSignal | null; pending?: { id: string; plan: any }; cycles: number; lastVeto?: { op: string; cycle: number }; }
+interface Saved { lastFillTs: string; lastNewsAt: number; lastNewsSpot: number; news: NewsSignal | null; pending?: { id: string; plan: any }; cycles: number; lastVeto?: { op: string; cycle: number }; lastCap?: number; }
 const load = (): Saved => (existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')) : { lastFillTs: '0', lastNewsAt: 0, lastNewsSpot: 0, news: null, cycles: 0 });
 const save = (s: Saved) => { mkdirSync(dirname(FILE), { recursive: true }); writeFileSync(FILE, JSON.stringify(s, null, 1)); };
 const ser = (p: Plan) => JSON.parse(JSON.stringify(p, (_, v) => (typeof v === 'bigint' ? { $big: v.toString() } : v)));
@@ -57,7 +57,9 @@ export async function cycle(o: Opts) {
 
   const base = { marketId: o.marketId, data: { estimate: { p: est.p, sigma: est.sigma, pModel: est.pModel, prism: est.pPrism, newsShift: est.newsShift, spot, strike: m.strike, vol }, pool: { p: pool.poolP, rYes: pool.rYes, rNo: pool.rNo, lpShare: pool.lpShare }, inventoryHbar: inv.netHbar, half: pl.half, targetP: pl.targetP } };
   if (pl.op === 'HOLD') {
-    if (st.cycles % 5 === 0) await log(topic, { t: 'estimate', reason: pl.reasons.join('; '), ...base });
+    const capped = pl.reasons.some(r => r.startsWith('inventory cap'));
+    if (capped && !(st.lastCap !== undefined && st.cycles - st.lastCap < 5)) { st.lastCap = st.cycles; const s = await log(topic, { t: 'refusal', reason: pl.reasons.join('; '), ...base }); console.log(`[refusal] ${pl.reasons.join('; ')} | hcs #${s.sequence}`); }
+    else if (st.cycles % 5 === 0) await log(topic, { t: 'estimate', reason: pl.reasons.join('; '), ...base });
   } else {
     let verdict: { verdict: string; rationale: string; sha256: string; model: string } | null = null;
     if (!st.pending && judgeConfigured()) {
@@ -72,7 +74,7 @@ export async function cycle(o: Opts) {
     } else {
       const r = await act(pl, limits, approvalId);
       if (r.status === 'executed' && r.outcome) {
-        const t = pl.op === 'REPRICE' ? 'quote' : pl.op === 'RESTORE' ? 'restore' : 'pull';
+        const t = pl.op === 'REPRICE' ? 'quote' : pl.op === 'RESTORE' ? 'restore' : pl.op === 'WIDEN' ? 'widen' : 'pull';
         const s = await log(topic, { t, reason: pl.reasons.join('; '), ...base, data: { ...base.data, op: pl.op, sizeHbar: pl.sizeHbar, tx: r.outcome.txHash, hashscan: txLink(r.outcome.txHash), poolPBefore: r.outcome.poolPBefore, poolPAfter: r.outcome.poolPAfter, risk: verdict ?? undefined, approvalId } });
         console.log(`[${t}] ${pl.op} ${txLink(r.outcome.txHash)} pool ${r.outcome.poolPBefore.toFixed(3)} -> ${r.outcome.poolPAfter.toFixed(3)} | hcs #${s.sequence}`);
         delete st.pending; out.result = r.status;

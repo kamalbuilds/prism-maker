@@ -48,7 +48,7 @@ export async function prismReference(spot: number, sigmaAnn: number): Promise<Pr
 }
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
-export const NEWS_IMPACT = 0.08;
+export const NEWS_IMPACT = 0.1;
 export const PRISM_WEIGHT = 0.3;
 
 /**

@@ -9,8 +9,8 @@ export const FEEDS = [
 const RELEVANT = /\b(hbar|hedera|hashgraph|saucerswap|crypto(currency)? market|bitcoin|btc|altcoins?|etf|sec\b|fomc|fed\b|rate (cut|hike)|cpi|liquidation)/i;
 const SCHEDULED = /\b(fomc|fed (meeting|decision)|cpi|jobs report|payrolls|etf (decision|deadline|approval)|token unlock|mainnet (launch|upgrade)|earnings|hearing)\b/i;
 const BREAKING = /\b(hack|exploit|lawsuit|sanction|ban|sec (sues|charges)|delist|halt|outage|liquidations?|crash|plunge|surge|soar|record high|approves?|approval)\b/i;
-const POS = /\b(surge|soar|rall(y|ies)|record high|approves?|approval|partnership|adoption|inflows?|bullish|upgrade|gains?|jumps?|rebounds?)\b/i;
-const NEG = /\b(crash|plunge|hack|exploit|lawsuit|sec (sues|charges)|ban|delist|outflows?|bearish|slump|falls?|drops?|liquidations?|sell-?off|tumbles?)\b/i;
+const POS = /\b(surge[sd]?|soar(s|ed)?|rall(y|ies|ied)|record high|approves?|approval|partnership|adoption|inflows?|bullish|upgrade|gains?|jumps?|jumped|rebounds?|rises?|rose|climbs?|climbed|higher|oversold|momentum builds)\b/i;
+const NEG = /\b(crash(es|ed)?|plunge[sd]?|hack(ed)?|exploit|lawsuit|sec (sues|charges)|ban|delist|outflows?|bearish|slump(s|ed)?|falls?|fell|drops?|dropped|slips?|slipped|lower|declines?|declined|sell-?off|tumbles?|liquidations?)\b/i;
 const W = { scheduled: 0.3, breaking: 0.15, other: 0.01 };
 
 const tag = (x: string, t: string) => x.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`, 'i'))?.[1]?.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#8217;|&#039;/g, "'").replace(/&quot;/g, '"').trim() ?? '';
@@ -35,13 +35,15 @@ export async function gather(sinceSec: number): Promise<Headline[]> {
 
 /** Deterministic: the same headlines always give the same eventRisk, tilt and rationale. */
 export function reduce(asset: string, sinceSec: number, headlines: Headline[], payment: X402Payment | null, ts = Math.floor(Date.now() / 1000)): NewsSignal {
-  let score = 0, sched = 0, brk = 0, lean = 0;
+  let score = 0, sched = 0, brk = 0, lean = 0, wsum = 0;
   for (const h of headlines) {
-    if (SCHEDULED.test(h.title)) { score += W.scheduled; sched++; } else if (BREAKING.test(h.title)) { score += W.breaking; brk++; } else score += W.other;
-    lean += (POS.test(h.title) ? 1 : 0) - (NEG.test(h.title) ? 1 : 0);
+    // newer headlines count more: weight halves every 6 hours
+    const w = Math.pow(0.5, Math.max(0, ts - h.publishedSec) / 21600); wsum += w;
+    if (SCHEDULED.test(h.title)) { score += W.scheduled * w; sched++; } else if (BREAKING.test(h.title)) { score += W.breaking * w; brk++; } else score += W.other * w;
+    lean += w * ((POS.test(h.title) ? 1 : 0) - (NEG.test(h.title) ? 1 : 0));
   }
   const eventRisk = +(1 - Math.exp(-score)).toFixed(3);
-  const tilt = headlines.length ? +Math.max(-1, Math.min(1, lean / headlines.length)).toFixed(2) : 0;
+  const tilt = headlines.length ? +Math.max(-1, Math.min(1, lean / wsum)).toFixed(2) : 0;
   const rationale = headlines.length ? `${headlines.length} headlines: ${sched} scheduled, ${brk} breaking; eventRisk ${eventRisk}, tilt ${tilt}` : 'no relevant headlines; eventRisk 0';
   return { asset, ts, sinceSec, headlines, eventRisk, tilt, rationale, payment };
 }

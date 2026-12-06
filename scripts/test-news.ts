@@ -5,4 +5,7 @@ const h = parseRss(xml, 'x'); assert.equal(h.length, 2); assert.equal(h[0].title
 const bull = reduce('HBAR', 0, [h[0]], null), bear = reduce('HBAR', 0, [h[1]], null), none = reduce('HBAR', 0, [], null);
 assert.ok(bull.tilt > 0 && bear.tilt < 0 && none.tilt === 0 && none.eventRisk === 0 && bull.eventRisk > 0.1);
 assert.deepEqual(reduce('HBAR', 0, h, null, 1), reduce('HBAR', 0, h, null, 1), 'deterministic');
+const now = 1_796_550_000, mk = (title: string, ageH: number) => ({ title, url: '', publishedSec: now - ageH * 3600, publisher: '' });
+assert.ok(reduce('HBAR', 0, [mk('Hedera Rises 7.5% in Four Hours', 1), mk('Hedera Falls 6% in One Hour', 30)], null, now).tilt > 0.5, 'a fresh rise outweighs an old fall');
+assert.ok(reduce('HBAR', 0, [mk('Hedera Drops 5% in One Hour', 1)], null, now).tilt < 0 && reduce('HBAR', 0, [mk('HBAR slips as market slides', 1)], null, now).tilt < 0);
 console.log('news reducer ok');

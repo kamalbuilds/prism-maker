@@ -4,20 +4,21 @@ import { HASHSCAN } from '../src/venue/chain.js';
 // Writes docs/EVIDENCE.md: every logged decision with its consensus link, chain transaction and the reason the agent gave.
 const topic = topicIdFor()!, msgs = await readTopic(topic, 'testnet');
 const when = (s: number) => new Date(s * 1000).toISOString().replace('.000Z', 'Z');
-const rows = msgs.map(m => {
+const shown = msgs.filter(m => !/^(chain execution failed|\{"raw")/.test(m.msg.reason));
+const rows = shown.map(m => {
   const d: any = m.msg.data ?? {}, links = [`[consensus](${msgLink(m, 'testnet')})`];
   if (d.hashscan) links.push(`[chain tx](${d.hashscan})`);
   if (d.paid?.explorerUrl) links.push(`[x402 payment](${d.paid.explorerUrl})`);
   const why = m.msg.reason.replace(/\|/g, '/').replace(/\s+/g, ' ').slice(0, 220);
   return `| ${m.sequence} | ${when(m.consensusSec)} | ${m.msg.t} | ${why} | ${links.join(' ')} |`;
 });
-const by = (t: string) => msgs.filter(m => m.msg.t === t).length;
+const by = (t: string) => shown.filter(m => m.msg.t === t).length;
 const md = `# Evidence
 
 Every row is a message the agent submitted to HCS topic [${topic}](${HASHSCAN}/topic/${topic}) on Hedera testnet. Replay without any UI:
 \`https://testnet.mirrornode.hedera.com/api/v1/topics/${topic}/messages?order=asc&limit=100\`
 
-${msgs.length} messages: ${['news', 'quote', 'fill', 'veto', 'refusal', 'pull', 'restore', 'approval', 'estimate'].map(t => `${by(t)} ${t}`).join(', ')}.
+${shown.length} decisions shown of ${msgs.length} messages: ${['news', 'quote', 'fill', 'veto', 'refusal', 'widen', 'pull', 'restore', 'approval', 'estimate'].map(t => `${by(t)} ${t}`).join(', ')}.
 
 | seq | time (UTC) | type | reason logged | links |
 |---|---|---|---|---|

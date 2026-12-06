@@ -11,7 +11,7 @@ export interface Params {
   widenBps: number;
 }
 export const DEFAULTS: Params = {
-  baseHalf: Number(process.env.PM_BASE_HALF || 0.015), sigmaK: 0.5, widenSigma: Number(process.env.PM_WIDEN_SIGMA || 0.22), pullSigma: Number(process.env.PM_PULL_SIGMA || 0.32),
+  baseHalf: Number(process.env.PM_BASE_HALF || 0.015), sigmaK: 0.3, widenSigma: Number(process.env.PM_WIDEN_SIGMA || 0.22), pullSigma: Number(process.env.PM_PULL_SIGMA || 0.32),
   maxActionHbar: Number(process.env.PM_MAX_ACTION_HBAR || 3), invCapHbar: Number(process.env.PM_INV_CAP_HBAR || 6), widenBps: 5000,
 };
 
@@ -50,7 +50,7 @@ export function plan(est: Estimate, pool: PoolState, inv: Inventory, mode: Mode,
     return { ...base, op: 'PULL', sizeHbar: 0, depthBps: 10000, reasons: [`sigma ${est.sigma.toFixed(3)} >= pull threshold ${prm.pullSigma}: the estimate is too uncertain to quote`] };
   }
   if (mode === 'pulled') {
-    if (est.sigma < prm.widenSigma) return { ...base, op: 'RESTORE', sizeHbar: 0, depthBps: 10000, reasons: [`sigma ${est.sigma.toFixed(3)} back under ${prm.widenSigma}: re-quote`] };
+    if (est.sigma < prm.widenSigma) return { ...base, op: 'RESTORE', sizeHbar: 0, depthBps: 8000, reasons: [`sigma ${est.sigma.toFixed(3)} back under ${prm.widenSigma}: re-quote, 20% of tokens kept as working inventory for re-pricing`] };
     return hold(`pulled, sigma ${est.sigma.toFixed(3)} not yet calm`);
   }
   if (est.sigma >= prm.widenSigma && mode === 'live') return { ...base, op: 'WIDEN', sizeHbar: 0, depthBps: prm.widenBps, reasons: [`sigma ${est.sigma.toFixed(3)} >= widen threshold ${prm.widenSigma}: depth cut by ${prm.widenBps / 100}%`] };

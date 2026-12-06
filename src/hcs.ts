@@ -1,7 +1,7 @@
 import { Client, TopicCreateTransaction, TopicMessageSubmitTransaction } from '@hiero-ledger/sdk';
 import { hederaNet, hashscanUrl, mirrorUrl, operatorAccount, operatorKey, type HederaNet } from './account.js';
 
-export type LogType = 'boot' | 'estimate' | 'news' | 'quote' | 'veto' | 'refusal' | 'pull' | 'restore' | 'fill' | 'approval';
+export type LogType = 'boot' | 'estimate' | 'news' | 'quote' | 'veto' | 'refusal' | 'widen' | 'pull' | 'restore' | 'fill' | 'approval';
 /** One audit entry. Every field the decision used is in the message, so a reader needs nothing but the topic. */
 export interface LogMsg { v: 1; t: LogType; marketId: string; ts: number; reason: string; data?: Record<string, unknown>; }
 

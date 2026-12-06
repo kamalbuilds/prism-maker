@@ -16,12 +16,25 @@ The agent creates and quotes a Predera price market on Hedera testnet: "Will HBA
 | Decision log (HCS) | [topic 0.0.11759900](https://hashscan.io/testnet/topic/0.0.11759900) |
 | Every logged decision with its transaction | [docs/EVIDENCE.md](docs/EVIDENCE.md) |
 
+## Live run on Hedera testnet
+
+| moment | evidence |
+|---|---|
+| Paid news over x402 (0.05 HBAR, hedera:testnet) | each news entry in [docs/EVIDENCE.md](docs/EVIDENCE.md) links its payment transaction |
+| A fill: another account swaps against the quote | [swap](https://hashscan.io/testnet/transaction/0x43fddd2a7c4751a6097732598d5be1a1046949af830d34a780a260370c79e1a1), logged to HCS with the pool price before and after |
+| Owner approval above the size threshold | [approval memo transfer](https://hashscan.io/testnet/transaction/0.0.11757504@1796549828.903957751) |
+| Re-price after the approval | [swap](https://hashscan.io/testnet/transaction/0x50c71688ae92534b5399437d6ea74b488c6f6c4a8ddd42ed4e95a55785c049b3) moves the pool from 0.405 to 0.532 |
+| Depth cut when paid news raises uncertainty | [liquidity removal](https://hashscan.io/testnet/transaction/0x9fb60aa9efd1a57bf2c14fb50797ab875db14761a69c09fd3dc16a59395cf07d) |
+| Quotes pulled above the uncertainty limit, then restored | [pull](https://hashscan.io/testnet/transaction/0x384af7104d4a562f6c12525d4c6e6a3b4e07cef74db3e2ab32004d48859695df), [restore](https://hashscan.io/testnet/transaction/0x0079618f48c89dcccb26bf091c3e62d0cf40e205e1ce9f6184816c4161d033ba) |
+| Risk desk vetoes | HCS entries 7, 9, 20 and 35 carry the desk's reasoning, for example entry 35 spots that Prism prices a harder threshold above the model's easier one |
+| Inventory cap refuses a re-quote | HCS entry 31 |
+
 ## How the agent decides
 
 Each cycle runs the same pipeline.
 
 1. **Estimate.** `p` is the lognormal probability that HBAR ends above the strike, from live Coinbase spot and an exponentially weighted realised volatility. Prism Market's public CLOB odds for an HBAR question are read over gRPC-web; the gap between Prism's odds and the same model on Prism's strike moves `p` by 30% of that gap.
-2. **News, paid per call.** Headlines for HBAR and the crypto market come from an x402 news desk. The agent pays 0.05 HBAR per request on `hedera:testnet` through the x402.org facilitator, the payment is checked on the mirror node, and the headlines are reduced deterministically to a tilt and an event risk. News moves `p` by at most 8 points and widens the uncertainty. A spot move of 1.5% since the last purchase triggers a fresh purchase.
+2. **News, paid per call.** Headlines for HBAR and the crypto market come from an x402 news desk. The agent pays 0.05 HBAR per request on `hedera:testnet` through the x402.org facilitator, the payment is checked on the mirror node, and the headlines are reduced deterministically to a tilt and an event risk. News moves `p` by at most 10 points and widens the uncertainty. A spot move of 1.5% since the last purchase triggers a fresh purchase.
 3. **Uncertainty.** `sigma` combines the volatility band on `p`, the disagreement between venues, and the event risk of the headlines.
 4. **Quote.** The half spread is a base of 1.5 points plus half of `sigma` plus an inventory term. The target price leans against the side the agent already holds. When the pool price is outside the half spread of the target, the agent re-prices by swapping its own tokens in the pool until the price reaches the target. Above the widen threshold it cuts depth by half. Above the pull threshold it removes all liquidity, and it restores once `sigma` falls back.
 5. **Risk.** Code-level limits come first: a cap per action, a daily cap, an inventory cap, and owner approval above a size threshold. The approval is an HBAR memo transfer from the owner account, bound to the exact market, action, size and decision time. Then an LLM risk desk reads the proposed action with all its inputs and answers agree or veto with a reason. An unparseable reply is a veto.

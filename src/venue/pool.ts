@@ -57,7 +57,7 @@ export async function openPool(a: Address, b: Address, amtA: bigint, amtB: bigin
 
 export async function addLiquidity(a: Address, b: Address, amtA: bigint, amtB: bigint, role: Role = 'maker') {
   const s = signer(role); await approve(a, amtA, role); await approve(b, amtB, role);
-  const hash = await s.wallet.writeContract({ address: ROUTER, abi: router, functionName: 'addLiquidity', args: [a, b, amtA, amtB, 0n, 0n, s.account.address, deadline()], gas: 1_500_000n });
+  const hash = await s.wallet.writeContract({ address: ROUTER, abi: router, functionName: 'addLiquidity', args: [a, b, amtA, amtB, 0n, 0n, s.account.address, deadline()], gas: 700_000n });
   await receipt(hash); return hash;
 }
 
@@ -67,7 +67,7 @@ export async function pullLiquidity(a: Address, b: Address, bps: number, role: R
   const lpt = await lpOf(p), lp = await pub.readContract({ address: lpt, abi: erc20, functionName: 'balanceOf', args: [s.account.address] });
   const amt = lp * BigInt(bps) / 10000n; if (amt === 0n) throw new Error('no liquidity to pull');
   await approve(lpt, amt, 'maker');
-  const hash = await s.wallet.writeContract({ address: ROUTER, abi: router, functionName: 'removeLiquidity', args: [a, b, amt, 0n, 0n, s.account.address, deadline()], gas: 1_500_000n });
+  const hash = await s.wallet.writeContract({ address: ROUTER, abi: router, functionName: 'removeLiquidity', args: [a, b, amt, 0n, 0n, s.account.address, deadline()], gas: 700_000n });
   await receipt(hash); return hash;
 }
 
@@ -87,6 +87,6 @@ export async function quoteOut(amountIn: bigint, from: Address, to: Address): Pr
 export async function swap(from: Address, to: Address, amountIn: bigint, slippageBps: number, role: Role) {
   const s = signer(role); const out = await quoteOut(amountIn, from, to); const min = out * BigInt(10000 - slippageBps) / 10000n;
   await approve(from, amountIn, role);
-  const hash = await s.wallet.writeContract({ address: ROUTER, abi: router, functionName: 'swapExactTokensForTokens', args: [amountIn, min, [from, to], s.account.address, deadline()], gas: 1_500_000n });
+  const hash = await s.wallet.writeContract({ address: ROUTER, abi: router, functionName: 'swapExactTokensForTokens', args: [amountIn, min, [from, to], s.account.address, deadline()], gas: 500_000n });
   await receipt(hash); return { hash, quotedOut: out };
 }

@@ -33,7 +33,7 @@ h2{font:600 11px 'Inter Tight';letter-spacing:.12em;text-transform:uppercase;col
 .tag.veto,.tag.refusal{background:var(--red);color:var(--paper);border-color:var(--red)}
 .tag.fill{background:var(--green);color:var(--paper);border-color:var(--green)}
 .tag.news{background:var(--blue);color:var(--paper);border-color:var(--blue)}
-.tag.pull{background:var(--ink);color:var(--paper)}
+.tag.pull,.tag.widen{background:var(--ink);color:var(--paper)}
 .tag.approval{background:var(--amber);color:var(--paper);border-color:var(--amber)}
 .entry p{margin-bottom:3px}
 .entry .links{font-size:11px;color:var(--mute);display:flex;gap:12px;flex-wrap:wrap}
