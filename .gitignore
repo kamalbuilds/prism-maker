@@ -18,3 +18,9 @@ STATUS.md
 PEER-TASK.md
 MUSE-INTEL.md
 data/
+
+# design pipeline working files
+.taste-skill/
+web/design-research/
+web/.uicraft-read.json
+DESIGN-TASK.md

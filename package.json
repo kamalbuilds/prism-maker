@@ -22,6 +22,7 @@
   "dependencies": {
     "@hashgraph/hedera-agent-kit": "^4.2.0",
     "@hiero-ledger/sdk": "^2.91.0",
+    "@phosphor-icons/react": "^2.1.10",
     "@sodax/sdk": "^2.4.0",
     "@sodax/wallet-sdk-core": "^2.4.0",
     "@x402/core": "^2.33.0",
