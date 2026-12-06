@@ -1,4 +1,5 @@
 import { Client, TopicCreateTransaction, TopicMessageSubmitTransaction } from '@hiero-ledger/sdk';
+import { withTimeout } from './timeouts.js';
 import { hederaNet, hashscanUrl, mirrorUrl, operatorAccount, operatorKey, type HederaNet } from './account.js';
 
 export type LogType = 'boot' | 'estimate' | 'news' | 'quote' | 'veto' | 'refusal' | 'widen' | 'pull' | 'restore' | 'fill' | 'approval';
@@ -24,7 +25,9 @@ export async function createTopic(memo: string, net: HederaNet = hederaNet()): P
 
 export interface Submitted { topicId: string; sequence: number; txId: string; consensusSec: number; }
 let shared: Client | undefined;
-export async function log(topicId: string, msg: Omit<LogMsg, 'v' | 'ts'> & { ts?: number }, net: HederaNet = hederaNet()): Promise<Submitted> {
+export const log = (topicId: string, msg: Omit<LogMsg, 'v' | 'ts'> & { ts?: number }, net: HederaNet = hederaNet()): Promise<Submitted> =>
+  withTimeout(submit(topicId, msg, net), 60_000, 'hcs submit').catch(e => { closeLog(); throw e; });
+async function submit(topicId: string, msg: Omit<LogMsg, 'v' | 'ts'> & { ts?: number }, net: HederaNet): Promise<Submitted> {
   shared ??= await hederaClient(net);
   const full: LogMsg = { v: 1, ts: Math.floor(Date.now() / 1000), ...msg };
   const rs = await new TopicMessageSubmitTransaction().setTopicId(topicId).setMessage(JSON.stringify(full, (_, v) => (typeof v === 'bigint' ? v.toString() : v))).executeAll(shared);
