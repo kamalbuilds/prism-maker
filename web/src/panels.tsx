@@ -145,7 +145,7 @@ export function Limits({ s }: { s: State }) {
       <div className="meters">
         <Meter label="Per action" used={s.usage.perActionUsedHbar} cap={g.limits.perActionCapHbar} />
         <Meter label="Today" used={s.usage.dailyUsedHbar} cap={g.limits.dailyCapHbar} />
-        <Meter label="Owner-approved max" used={s.usage.approvalUsedHbar} cap={Math.max(s.usage.approvalUsedHbar, g.limits.approvalAboveHbar) * 1.15} tick={g.limits.approvalAboveHbar} tickLabel={'approval above ' + g.limits.approvalAboveHbar} />
+        <Meter label="Owner approval" used={s.usage.approvalUsedHbar} cap={Math.max(s.usage.approvalUsedHbar, g.limits.approvalAboveHbar) * 1.15} tick={g.limits.approvalAboveHbar} tickLabel={'line at ' + g.limits.approvalAboveHbar} />
         <Meter label="Inventory" used={Math.abs(a?.inventoryHbar ?? 0)} cap={g.limits.invCapHbar} />
       </div>
       <div className="sigma">

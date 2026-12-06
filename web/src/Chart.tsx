@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { KIND, hhmm, hhmmss, p3, type Pt } from './model';
 import { useWidth } from './ui';
 
-const M = { l: 40, r: 112, t: 14, b: 84 };
+const M = { l: 40, r: 112, t: 14, b: 96 };
 const step = (n: number) => (n <= 0.2 ? 0.05 : 0.1);
 
 export function Chart({ pts, onPick, picked }: { pts: Pt[]; onPick: (seq: number) => void; picked: number | null }) {
@@ -32,7 +32,7 @@ export function Chart({ pts, onPick, picked }: { pts: Pt[]; onPick: (seq: number
   const ends = ([['agent', 'Agent'], ['pool', 'Pool'], ['venue', 'Prism']] as const).map(([k, n]) => { const p = lastOf(k); return p ? { k, n, y: Y(p[k]!), v: p[k]! } : null; }).filter(Boolean) as { k: string; n: string; y: number; v: number }[];
   ends.sort((a, b) => a.y - b.y); for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 15) ends[i].y = ends[i - 1].y + 15;
   const near = (px: number) => { let bi = 0, bd = Infinity; pts.forEach((p, i) => { const d = Math.abs(X(p.at) - px); if (d < bd) { bd = d; bi = i; } }); return bi; };
-  const laneY = H - M.b + 20;
+  const laneY = H - M.b + 14;
   const onMove = (e: React.PointerEvent<SVGSVGElement>) => { const r = e.currentTarget.getBoundingClientRect(); setHover(near(e.clientX - r.left)); };
   const onKey = (e: React.KeyboardEvent) => {
     const i = hover ?? pts.length - 1;
@@ -52,15 +52,15 @@ export function Chart({ pts, onPick, picked }: { pts: Pt[]; onPick: (seq: number
       <svg width={W} height={H} viewBox={'0 0 ' + W + ' ' + H} role="img" tabIndex={0} aria-label={'Agent estimate, pool price and Prism Market odds over the decision log, from ' + hhmm(g.t0) + ' to ' + hhmm(g.t1) + ' UTC. Arrow keys step through decisions.'}
         onPointerMove={onMove} onPointerLeave={() => setHover(null)} onKeyDown={onKey} onBlur={() => setHover(null)}>
         {yt.map(v => <g key={v}><line x1={M.l} x2={M.l + pw} y1={Y(v)} y2={Y(v)} className="ch-grid" /><text x={M.l - 8} y={Y(v) + 4} className="ch-axis" textAnchor="end">{v.toFixed(2)}</text></g>)}
-        {xtShown.map(t => <text key={t} x={X(t)} y={H - M.b + 68} className="ch-axis" textAnchor="middle">{hhmm(t)}</text>)}
+        {xtShown.map(t => <text key={t} x={X(t)} y={H - 6} className="ch-axis" textAnchor="middle">{hhmm(t)}</text>)}
         <path d={line('venue')} className="ch-venue" fill="none" />
         <path d={stepped} className="ch-pool" fill="none" />
         <path d={line('agent')} className="ch-agent" fill="none" />
-        {hover != null ? <line x1={X(cur.at)} x2={X(cur.at)} y1={M.t} y2={H - M.b + 30} className="ch-cursor" /> : null}
+        {hover != null ? <line x1={X(cur.at)} x2={X(cur.at)} y1={M.t} y2={H - M.b + 52} className="ch-cursor" /> : null}
         {ends.map(e => <text key={e.k} x={M.l + pw + 10} y={e.y + 4} className={'ch-end ch-end--' + e.k}>{e.n} {e.v.toFixed(3)}</text>)}
         {pts.map(p => {
           const kk = KIND[p.kind], x = X(p.at), on = picked === p.seq;
-          const ly = kk.tone !== 'neutral' ? laneY : p.kind === 'fill' || p.kind === 'requote' || p.kind === 'restore' ? laneY + 18 : laneY + 34;
+          const ly = kk.tone !== 'neutral' ? laneY : p.kind === 'fill' || p.kind === 'requote' || p.kind === 'restore' ? laneY + 18 : laneY + 36;
           const mark = p.kind === 'fill' ? <circle cx={x} cy={ly} r={3} className="ev ev--fill" />
             : kk.tone === 'stop' ? <rect x={x - 1.5} y={ly - 6} width={3} height={12} className="ev ev--stop" />
             : kk.tone === 'caution' ? <rect x={x - 1.5} y={ly - 6} width={3} height={12} className="ev ev--caution" />
