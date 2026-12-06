@@ -34,8 +34,12 @@ export async function GET(): Promise<Response> {
     dailyUsedHbar: quotes.filter(x => day(x.at) === today).reduce((a, x) => a + Number((x.data as any).sizeHbar), 0),
     approvalUsedHbar: Math.max(0, ...desc.filter(x => x.t === 'approval').map(x => Number((x.data as any)?.sizeHbar ?? 0))),
   };
-  const ctl = desc.find(x => ['widen', 'pull', 'restore'].includes(x.t));
-  const quoteState = !pool ? 'PULLED' : ctl?.t === 'widen' ? 'WIDENED' : 'LIVE';
+  // a widen is logged as t 'pull' with op WIDEN, so the op is the truth, not the entry type
+  const ctl = desc.find(x => ['WIDEN', 'PULL', 'RESTORE'].includes((x.data as any)?.op));
+  const quoteState = !pool || (ctl?.data as any)?.op === 'PULL' ? 'PULLED' : (ctl?.data as any)?.op === 'WIDEN' ? 'WIDENED' : 'LIVE';
+  // newest entry that carries an estimate: the moment the agent last priced the market
+  const last = desc.find(x => (x.data as any)?.estimate), nowSec = Math.floor(Date.now() / 1000);
+  const heartbeat = { lastQuoteAt: last?.at ?? null, lastQuoteSeq: last?.seq ?? null, ageSec: last ? nowSec - last.at : null, fresh: last ? nowSec - last.at < 300 : false };
   const veto = desc.find(x => x.t === 'veto');
   const memo: any = await fetch(`https://testnet.mirrornode.hedera.com/api/v1/transactions?account.id=${process.env.OWNER_TESTNET_ACCOUNT_ID || '0.0.11757504'}&transactiontype=CRYPTOTRANSFER&order=desc&limit=40`).then(r => r.json()).catch(() => ({}));
   const approvalTx = (memo.transactions ?? []).find((t: any) => Buffer.from(t.memo_base64 ?? '', 'base64').toString().startsWith('prism-maker approve'));
@@ -55,8 +59,8 @@ export async function GET(): Promise<Response> {
   return json({
     market: { id: String(m.id), question: `Will HBAR/USD be at or above $${m.strike} at ${new Date(m.expiry * 1000).toISOString().replace('.000Z', 'Z')}?`, strike: m.strike, expiry: m.expiry, yesPool: Number(m.yesPool) / 1e8, noPool: Number(m.noPool) / 1e8, contractUrl: `${HASHSCAN}/contract/${process.env.PREDERA_ADDRESS || '0x2528B83f1B73780a226838039376cc1435b5F289'}`, yesToken: `${HASHSCAN}/token/0.0.${parseInt(m.yesToken.slice(2), 16)}`, noToken: `${HASHSCAN}/token/0.0.${parseInt(m.noToken.slice(2), 16)}` },
     pool, agent: est ? { p: est.estimate.p, sigma: est.estimate.sigma, pModel: est.estimate.pModel, prism: est.estimate.prism, newsShift: est.estimate.newsShift, inventoryHbar: est.inventoryHbar, half: est.half, halfParts: est.halfParts ?? null, spot: est.estimate.spot, confidence: est.estimate.confidence ?? null, pLo: est.estimate.pLo ?? null, pHi: est.estimate.pHi ?? null, calibration: est.estimate.calibration ?? null } : null,
-    prism: prism ? { question: prism.question, odds: prism.odds, modelP: prism.modelP } : null,
-    venues, scoreboard, guardrails: boot ?? null, usage, quoteState, evidence,
+    prism: prism ? { question: prism.question, strike: prism.strike, expiry: prism.expiry, odds: prism.odds, modelP: prism.modelP } : null,
+    venues, scoreboard, guardrails: boot ?? null, usage, quoteState, heartbeat, evidence,
     ruling: veto ? { seq: veto.seq, at: veto.at, reason: veto.reason, verdict: ((veto.data as any)?.risk?.verdict ?? 'veto'), link: veto.link } : null,
     topic: topic ? { id: topic, url: `${HASHSCAN}/topic/${topic}`, mirror: `https://testnet.mirrornode.hedera.com/api/v1/topics/${topic}/messages?order=desc&limit=10` } : null,
     log: log.reverse().slice(0, 60), counts: log.reduce<Record<string, number>>((a, x) => ((a[x.t] = (a[x.t] ?? 0) + 1), a), {}),
