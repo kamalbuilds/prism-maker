@@ -39,7 +39,7 @@ function Row({ l, fresh, open, toggle }: { l: Log; fresh: boolean; open: boolean
         <div className="trow-more">
           {d.rows.length ? <dl className="kv">{d.rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="num">{v}</dd></div>)}</dl> : null}
           {d.text ? <blockquote className="rationale"><span className={'verdict verdict--' + (d.verdict === 'veto' ? 'stop' : 'ok')}>Risk desk {d.verdict}</span>{d.text}</blockquote> : null}
-          <p className="links">{tx ? <ExtLink href={tx}>Transaction</ExtLink> : null}<ExtLink href={l.link}>HCS record</ExtLink>{d.proof ? <span className="id" title="sha256 of the ruling">{d.proof.slice(0, 10)}</span> : null}</p>
+          <p className="links">{tx ? <ExtLink href={tx}>Transaction</ExtLink> : null}<ExtLink href={l.link}>HCS record</ExtLink>{l.mirror ? <ExtLink href={l.mirror}>Mirror node</ExtLink> : null}{d.proof ? <span className="id" title="sha256 of the ruling">{d.proof.slice(0, 10)}</span> : null}</p>
         </div>
       ) : null}
     </li>

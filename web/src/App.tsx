@@ -110,6 +110,7 @@ function Desk({ s, now, fresh, picked, setPicked, clearPick }: { s: State; now: 
           <span className={'state state--' + mode.key}><i className="dot" aria-hidden="true" />{mode.label}</span>
           {mode.since ? <span className="muted state-since">since #{mode.since.seq}, {hhmmss(mode.since.at)}</span> : null}
           {s.topic ? <a className="btn btn--primary" href={s.topic.url} {...ext}>Read the topic on HashScan</a> : null}
+          {s.topic ? <a className="btn" href={s.topic.mirror} {...ext}>Mirror node JSON</a> : null}
         </div>
         <dl className="strip">
           <div><dt>Strike</dt><dd className="num">${m.strike}</dd></div>

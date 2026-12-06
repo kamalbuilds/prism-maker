@@ -171,10 +171,11 @@ export function Proof({ s }: { s: State }) {
     ['Owner approval memo', ev.approvalMemoTx?.id ?? '', ev.approvalMemoTx?.url ?? null],
     ['Liquidity removed', ev.liquidityRemovalTx?.id ?? '', ev.liquidityRemovalTx?.url ?? null],
     ['Decision topic', s.topic?.id ?? '', s.topic?.url ?? null],
+    ['Decision topic, mirror node', s.topic?.id ?? '', s.topic?.mirror ?? null],
     ['Predera contract', m.contractUrl.split('/').pop() ?? '', m.contractUrl],
   ];
   return (
-    <Panel id="proof" title="Proof on Hedera" note="Every row opens on HashScan.">
+    <Panel id="proof" title="Proof on Hedera" note="Every row opens on HashScan or the mirror node.">
       <ul className="proof">
         {rows.filter(r => r[2]).map(([k, id, url]) => <li key={k}><a className="proof-row" href={url!} target="_blank" rel="noopener noreferrer"><span>{k}</span><span className="id">{shortId(id)}</span></a></li>)}
       </ul>

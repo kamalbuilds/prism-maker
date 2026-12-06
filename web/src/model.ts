@@ -1,4 +1,4 @@
-export interface Log { seq: number; at: number; t: string; reason: string; link: string; data: any }
+export interface Log { seq: number; at: number; t: string; reason: string; link: string; mirror?: string | null; data: any }
 export interface Ref { id: string; url: string | null }
 export interface State {
   market: { id: string; question: string; strike: number; expiry: number; yesPool: number; noPool: number; contractUrl: string; yesToken: string; noToken: string };
