@@ -16,4 +16,6 @@ Snapshot logged to HCS entry [66](https://hashscan.io/testnet/transaction/179655
 | Shift applied to p (30% of the disagreement) | 0.077 |
 | p for the Predera market after the shift and news | 0.539 (model alone 0.451) |
 
+Side by side: Prism's question is $0.05 on 2026-12-16 18:00 UTC, the Predera market is $0.049 on 2026-12-09 09:00 UTC. Prism is a cross-check, not a price input: the agent moves `p` by 30% of the gap between Prism's odds and its own model on Prism's strike, and the risk desk rules on the blend (HCS entry [35](https://hashscan.io/testnet/transaction/1796550266.747283104)).
+
 Reproduce: `pnpm tsx scripts/estimate.ts 11` prints the same fields from the live API.
