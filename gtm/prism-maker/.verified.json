@@ -1,0 +1,218 @@
+{
+ "e544680b5816d0ed": {
+  "ok": true,
+  "why": "quote found",
+  "url": "https://x.com/PrismMarketLabs/status/2024114176583483493",
+  "file": "DEMAND.md",
+  "line": 6,
+  "at": "2026-12-06"
+ },
+ "171cfbb02a56d7b0": {
+  "ok": true,
+  "why": "quote found",
+  "url": "https://x.com/PrismMarketLabs/status/2123182407994253772",
+  "file": "DEMAND.md",
+  "line": 15,
+  "at": "2026-12-06"
+ },
+ "8ff65b09e17d0052": {
+  "ok": true,
+  "why": "quote found",
+  "url": "https://x.com/debar_fx/status/2128109478662873543",
+  "file": "DEMAND.md",
+  "line": 22,
+  "at": "2026-12-06"
+ },
+ "d3af431750b69aa8": {
+  "ok": true,
+  "why": "quote found",
+  "url": "https://x.com/Thaolarry01/status/2127617686855110660",
+  "file": "DEMAND.md",
+  "line": 29,
+  "at": "2026-12-06"
+ },
+ "873ea6a2f19145b9": {
+  "ok": true,
+  "why": "quote found",
+  "url": "https://x.com/abishal_crypto/status/2124362016714297425",
+  "file": "DEMAND.md",
+  "line": 36,
+  "at": "2026-12-06"
+ },
+ "1a33dafd612d8cc5": {
+  "ok": true,
+  "why": "quote found",
+  "url": "https://x.com/W3B_AI_SR/status/2127902699421040782",
+  "file": "DEMAND.md",
+  "line": 43,
+  "at": "2026-12-06"
+ },
+ "7281b79911d68176": {
+  "ok": true,
+  "why": "quote found",
+  "url": "https://news.ycombinator.com/item?id=47117600",
+  "file": "DEMAND.md",
+  "line": 50,
+  "at": "2026-12-06"
+ },
+ "5341d115bd9eff69": {
+  "ok": true,
+  "why": "quote found",
+  "url": "https://news.ycombinator.com/item?id=47878872",
+  "file": "DEMAND.md",
+  "line": 58,
+  "at": "2026-12-06"
+ },
+ "d6d07815a95304f6": {
+  "ok": true,
+  "why": "quote found",
+  "url": "https://www.reddit.com/r/Polymarket/comments/1y4fge1/",
+  "file": "DEMAND.md",
+  "line": 64,
+  "at": "2026-12-06"
+ },
+ "e545f53be3d047ec": {
+  "ok": true,
+  "why": "quote found",
+  "url": "https://docs.prism.market/protocol/liquidity-mining-limit-order-mining.md",
+  "file": "DEMAND.md",
+  "line": 71,
+  "at": "2026-12-06"
+ },
+ "c999d296af606325": {
+  "ok": true,
+  "why": "quote found",
+  "url": "https://dev.to/doraking/clauseguard-an-ai-agent-that-reads-the-clause-before-it-trades-ethglobal-agentic-markets-505a",
+  "file": "DEMAND.md",
+  "line": 81,
+  "at": "2026-12-06"
+ },
+ "240efea00f1eb385": {
+  "ok": true,
+  "why": "quote found",
+  "url": "https://hedera.com/blog/hedera-and-the-x402-payment-standard/",
+  "file": "DEMAND.md",
+  "line": 88,
+  "at": "2026-12-06"
+ },
+ "d6c72bca47173aa6": {
+  "ok": true,
+  "why": "quote found",
+  "url": "https://arxiv.org/abs/2607.17991",
+  "file": "DEMAND.md",
+  "line": 95,
+  "at": "2026-12-06"
+ },
+ "4055930cf7b140bb": {
+  "ok": true,
+  "why": "quote found",
+  "url": "https://arxiv.org/abs/2610.26789",
+  "file": "DEMAND.md",
+  "line": 102,
+  "at": "2026-12-06"
+ },
+ "816c5b47fa015778": {
+  "ok": true,
+  "why": "reachable",
+  "url": "https://www.npmjs.com/package/@x402/hedera",
+  "file": "EDGE.md",
+  "line": 8,
+  "at": "2026-12-06"
+ },
+ "ae8b23960053d796": {
+  "ok": true,
+  "why": "reachable",
+  "url": "https://x402.org/facilitator/supported",
+  "file": "EDGE.md",
+  "line": 15,
+  "at": "2026-12-06"
+ },
+ "96fbb58ab67c1f1a": {
+  "ok": true,
+  "why": "reachable",
+  "url": "https://github.com/hiero-ledger/hiero-improvement-proposals/blob/main/HIP/hip-1215.md",
+  "file": "EDGE.md",
+  "line": 22,
+  "at": "2026-12-06"
+ },
+ "bdbd8c012e1df6c6": {
+  "ok": true,
+  "why": "reachable",
+  "url": "https://github.com/hashgraph/hedera-agent-kit-js/releases/tag/v4.2.0",
+  "file": "EDGE.md",
+  "line": 29,
+  "at": "2026-12-06"
+ },
+ "46fb70cbe4cd3836": {
+  "ok": true,
+  "why": "reachable",
+  "url": "https://docs.prism.market/protocol/overview.md",
+  "file": "EDGE.md",
+  "line": 36,
+  "at": "2026-12-06"
+ },
+ "b9af6f2d814cebcb": {
+  "ok": true,
+  "why": "reachable",
+  "url": "https://www.npmjs.com/package/@hiero-ledger/sdk",
+  "file": "EDGE.md",
+  "line": 43,
+  "at": "2026-12-06"
+ },
+ "5e5dd3ca5e8d06bc": {
+  "ok": true,
+  "why": "reachable",
+  "url": "https://arxiv.org/abs/2607.17991",
+  "file": "EDGE.md",
+  "line": 50,
+  "at": "2026-12-06"
+ },
+ "e5afe8cbb1a883c8": {
+  "ok": true,
+  "why": "reachable",
+  "url": "https://arxiv.org/abs/2610.26789",
+  "file": "EDGE.md",
+  "line": 57,
+  "at": "2026-12-06"
+ },
+ "ab8fa2b1d6f02d37": {
+  "ok": true,
+  "why": "reachable",
+  "url": "https://hedera.com/blog/meet-the-scaffold-hbar-template-bounty-winners/",
+  "file": "EDGE.md",
+  "line": 64,
+  "at": "2026-12-06"
+ },
+ "3aa841fa02cdaf60": {
+  "ok": true,
+  "why": "reachable",
+  "url": "https://blocky402.com/",
+  "file": "EDGE.md",
+  "line": 71,
+  "at": "2026-12-06"
+ },
+ "4efcd78614216a63": {
+  "ok": true,
+  "why": "reachable",
+  "url": "https://x.com/Predera_app/status/2129172444921393242",
+  "file": "USERS.md",
+  "line": 18,
+  "at": "2026-12-06"
+ },
+ "903aa946269f47bf": {
+  "ok": true,
+  "why": "reachable",
+  "url": "https://t.me/hederahashgraph",
+  "file": "USERS.md",
+  "line": 23,
+  "at": "2026-12-06"
+ },
+ "460d2be8f6ef5011": {
+  "ok": true,
+  "why": "reachable",
+  "url": "https://api.npmjs.org/downloads/point/last-week/@hashgraph/hedera-agent-kit",
+  "file": "USERS.md",
+  "line": 28,
+  "at": "2026-12-06"
+ }
+}
