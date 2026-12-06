@@ -3,7 +3,8 @@ import { quoteOut, reserves } from '../../src/venue/pool.js';
 import { impliedP } from '../../src/quoter.js';
 import { crossVenue, prismReference } from '../../src/estimator.js';
 import { msgLink, readTopic, topicIdFor } from '../../src/hcs.js';
-import { HASHSCAN } from '../../src/venue/chain.js';
+import { HASHSCAN, pub } from '../../src/venue/chain.js';
+import { abi as predAbi, PREDERA } from '../../src/venue/predera.js';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { json } from './http.js';
@@ -17,6 +18,18 @@ const tidy = (s: string) => { const t = s.replace(/\s*[—–]\s*/g, ', '); if (
 const CLIP = 10_000_000n; // 0.1 token, the clip the displayed bid and ask are measured at
 
 const MIRROR = 'https://testnet.mirrornode.hedera.com';
+
+/** Stake pools of a market at the block a fill landed in. A past block never changes, so each read is made once per instance. */
+const stakeAt = new Map<string, Promise<{ yes: number; no: number } | null>>();
+const stakePoolsAt = (marketId: bigint, consensusTs: string) => {
+  const k = marketId + '@' + consensusTs;
+  if (!stakeAt.has(k)) stakeAt.set(k, soft((async () => {
+    const b = (await fetch(`${MIRROR}/api/v1/blocks?timestamp=lte:${consensusTs}&order=desc&limit=1`, { signal: AbortSignal.timeout(6000) }).then(r => r.json()) as any).blocks[0].number;
+    const m = await pub.readContract({ address: PREDERA, abi: predAbi, functionName: 'getMarket', args: [marketId], blockNumber: BigInt(b) });
+    return { yes: Number(m.yesPool), no: Number(m.noPool) };
+  })()).then(v => { if (!v) stakeAt.delete(k); return v; }));
+  return stakeAt.get(k)!;
+};
 
 /** The pool and the market read share one dependency chain; everything else is read beside it. */
 async function readPool(marketId: bigint) {
@@ -41,7 +54,9 @@ async function compute() {
   const prismP = topicP.then(({ est }) => soft(prismReference(est?.estimate?.spot ?? 0.05, est?.estimate?.vol ?? 1)));
   const memoP = soft(fetch(`${MIRROR}/api/v1/transactions?account.id=${owner}&transactiontype=CRYPTOTRANSFER&order=desc&limit=40`, { signal: AbortSignal.timeout(6000) }).then(r => r.json()));
   const venuesP = soft(crossVenue());
-  const [{ m, pool }, { msgs, log, est }, prism, memo, venues] = await Promise.all([readPool(marketId), topicP, prismP, memoP, venuesP]);
+  const histP = topicP.then(({ msgs }) => Promise.all(msgs.filter(x => x.msg.t === 'fill' && !(x.msg.data as any)?.stakePools && x.consensusTs).map(async x => [x.sequence, await stakePoolsAt(marketId, x.consensusTs!)] as const)));
+  const [{ m, pool }, { msgs, log, est }, prism, memo, venues, hist] = await Promise.all([readPool(marketId), topicP, prismP, memoP, venuesP, histP]);
+  const stakeOf = new Map(hist);
   const boot = [...log].reverse().find(x => x.t === 'boot')?.data as any;
   const desc = [...log].reverse();
   const today = new Date().toISOString().slice(0, 10), day = (s: number) => new Date(s * 1000).toISOString().slice(0, 10);
@@ -68,9 +83,9 @@ async function compute() {
   };
   // scoreboard: everything below is derived from HCS entries and chain reads, nothing is stored off chain
   const fills = desc.filter(x => x.t === 'fill'), news = desc.filter(x => x.t === 'news');
-  const edge = fills.reduce((a, x) => { const d: any = x.data; if (!d?.stakePools || !d?.p) return a; const Y = Number(d.stakePools.yes), N = Number(d.stakePools.no), T = Y + N, fy = (d.p * T) / Y, fn = ((1 - d.p) * T) / N; const got = Number(d.noIn) * fn + Number(d.yesIn) * fy, gave = Number(d.yesOut) * fy + Number(d.noOut) * fn; return { hbar: a.hbar + (got - gave) / 1e8, n: a.n + 1, vol: a.vol + gave / 1e8 }; }, { hbar: 0, n: 0, vol: 0 });
+  const edge = fills.reduce((a, x) => { const d: any = x.data, sp = d?.stakePools ?? stakeOf.get(x.seq); if (!sp || !d?.p) return a; const Y = Number(sp.yes), N = Number(sp.no), T = Y + N, fy = (d.p * T) / Y, fn = ((1 - d.p) * T) / N; const got = Number(d.noIn) * fn + Number(d.yesIn) * fy, gave = Number(d.yesOut) * fy + Number(d.noOut) * fn; return { hbar: a.hbar + (got - gave) / 1e8, n: a.n + 1, vol: a.vol + gave / 1e8 }; }, { hbar: 0, n: 0, vol: 0 });
   const paid = news.reduce((a, x) => a + Number((x.data as any)?.paid?.amountAtomic ?? 0), 0) / 1e8;
-  const scoreboard = { asOf: Math.floor(Date.now() / 1000), spot: est?.estimate?.spot ?? null, strike: m.strike, expiry: m.expiry, p: est?.estimate?.p ?? null, poolP: pool?.p ?? null, inventoryHbar: est?.inventoryHbar ?? null, fills: fills.length, newsPurchases: news.length, x402SpentHbar: +paid.toFixed(4), hcsMessages: msgs.length, edgeCapturedHbar: edge.n ? +edge.hbar.toFixed(4) : null, edgeFills: edge.n, edgeVolumeHbar: edge.n ? +edge.vol.toFixed(4) : null, edgeBasis: 'fills logged with stake pools, valued at the agent probability at fill time' };
+  const scoreboard = { asOf: Math.floor(Date.now() / 1000), spot: est?.estimate?.spot ?? null, strike: m.strike, expiry: m.expiry, p: est?.estimate?.p ?? null, poolP: pool?.p ?? null, inventoryHbar: est?.inventoryHbar ?? null, fills: fills.length, newsPurchases: news.length, x402SpentHbar: +paid.toFixed(4), hcsMessages: msgs.length, edgeCapturedHbar: edge.n ? +edge.hbar.toFixed(4) : null, edgeFills: edge.n, edgeVolumeHbar: edge.n ? +edge.vol.toFixed(4) : null, edgeBasis: 'fills valued at the agent probability at fill time, with the market stake pools read at the fill block' };
   return {
     market: { id: String(m.id), question: `Will HBAR/USD be at or above $${m.strike} at ${new Date(m.expiry * 1000).toISOString().replace('.000Z', 'Z')}?`, strike: m.strike, expiry: m.expiry, yesPool: Number(m.yesPool) / 1e8, noPool: Number(m.noPool) / 1e8, contractUrl: `${HASHSCAN}/contract/${process.env.PREDERA_ADDRESS || '0x2528B83f1B73780a226838039376cc1435b5F289'}`, yesToken: `${HASHSCAN}/token/0.0.${parseInt(m.yesToken.slice(2), 16)}`, noToken: `${HASHSCAN}/token/0.0.${parseInt(m.noToken.slice(2), 16)}` },
     pool, agent: est ? { p: est.estimate.p, sigma: est.estimate.sigma, pModel: est.estimate.pModel, prism: est.estimate.prism, newsShift: est.estimate.newsShift, inventoryHbar: est.inventoryHbar, half: est.half, halfParts: est.halfParts ?? null, spot: est.estimate.spot, confidence: est.estimate.confidence ?? null, pLo: est.estimate.pLo ?? null, pHi: est.estimate.pHi ?? null, calibration: est.estimate.calibration ?? null } : null,

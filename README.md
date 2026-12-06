@@ -7,10 +7,11 @@ Built for the Smartest DeFi Agent track on Hedera. Live dashboard: https://prism
 ## Judge in 2 minutes
 
 1. Dashboard: https://prism-maker.vercel.app. Every figure on it is read from `/api/state`, which assembles Hedera testnet pool reads, the HCS decision topic, Coinbase spot and volatility, Prism Market odds and the x402 news desk.
-2. Same data without any UI: `curl https://prism-maker.vercel.app/api/state` returns the pool, the quote state, a `heartbeat` with the age of the last quote, the scoreboard and the last 60 decisions. The decision log is also on the mirror node: [latest 10 messages](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11759900/messages?order=desc&limit=10), on HashScan as [topic 0.0.11759900](https://hashscan.io/testnet/topic/0.0.11759900), annotated in [docs/EVIDENCE.md](docs/EVIDENCE.md).
+2. Same data without any UI: `curl https://prism-maker.vercel.app/api/state` returns the pool, the quote state, a `heartbeat` with the age of the last quote, the scoreboard and the last 60 decisions. The decision log is on the mirror node as JSON that opens from any client: [latest 10 messages](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11759900/messages?order=desc&limit=10), or one entry by sequence such as [entry 35](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11759900/messages/35). In a browser, HashScan renders [topic 0.0.11759900](https://hashscan.io/testnet/topic/0.0.11759900). [docs/EVIDENCE.md](docs/EVIDENCE.md) annotates every entry with both links.
 3. Seven fills against the quote, the latest [swap](https://hashscan.io/testnet/transaction/0x19372bb585a77e5772a295f987964c0f5af46212cda3c86f0dc6f00a47d6838e) at HCS entry 60. One veto with the desk's reasoning: HCS entry 35. One pull and restore: see the table below.
 4. Pay for news yourself: `curl -i https://prism-maker.vercel.app/api/news` returns the HBAR payment requirement, [docs/NEWS.md](docs/NEWS.md) shows a purchase with its before and after estimate.
 5. Where the Prism odds come from: [docs/PRISM.md](docs/PRISM.md). What happens at expiry: [docs/SETTLEMENT.md](docs/SETTLEMENT.md).
+6. Every claim re-read from the chain: [docs/VERIFY.md](docs/VERIFY.md) lists each figure with the call that produces it, the seven fills as mirror contract results, the Brier series row by row ([brier-series.csv](docs/brier-series.csv)), the live forecast series ([forecast-series.csv](docs/forecast-series.csv)) and the fee-adjusted ledger. `pnpm tsx scripts/verify.ts` regenerates all of it.
 
 ## The market it makes
 
@@ -22,21 +23,23 @@ The agent creates and quotes a Predera price market on Hedera testnet: "Will HBA
 | YES / NO tokens | [YES 0.0.11759781](https://hashscan.io/testnet/token/0.0.11759781), [NO 0.0.11759782](https://hashscan.io/testnet/token/0.0.11759782) |
 | Quote pool | [SaucerSwap pair](https://hashscan.io/testnet/contract/0x64048A567DaaA5512a07Ec8382975f066641b821), [open tx](https://hashscan.io/testnet/transaction/0xcb044bfcf528417c96d0859e944f270d4c2f07794b09a93e2deecb8564398439) |
 | x402 news desk (HBAR, hedera:testnet) | [prism-maker.vercel.app/api/news](https://prism-maker.vercel.app/api/news) answers 402 until paid |
-| Decision log (HCS) | [topic 0.0.11759900](https://hashscan.io/testnet/topic/0.0.11759900) |
+| Decision log (HCS) | [topic 0.0.11759900](https://hashscan.io/testnet/topic/0.0.11759900), [mirror node JSON](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11759900/messages?order=desc&limit=10) |
+| Verification of every figure | [docs/VERIFY.md](docs/VERIFY.md) |
 | Every logged decision with its transaction | [docs/EVIDENCE.md](docs/EVIDENCE.md) |
 
 ## Live run on Hedera testnet
 
-The agent runs as a supervised long-lived loop, one cycle a minute, and `/api/state` reports `heartbeat.ageSec`, the age of the newest priced quote. As of 2026-12-06 12:03 UTC the scoreboard reads:
+The agent runs as a supervised long-lived loop, one cycle a minute, and `/api/state` reports `heartbeat.ageSec`, the age of the newest priced quote. As of 2026-12-06 13:30 UTC the scoreboard reads:
 
 | measure | value |
 |---|---|
 | Fills against the quote | 7 |
-| News purchases over x402 | 14, 0.70 HBAR spent |
-| Decisions on HCS | 57 and counting |
-| Spread edge captured | 0.022 HBAR over 0.239 HBAR of volume, valued at the agent probability at fill time |
-| Quote state | WIDENED since HCS entry 33, depth cut by half while sigma sits at the widen threshold |
-| Newest quote | 89 s old |
+| News purchases over x402 | 19, 0.95 HBAR spent |
+| Decisions on HCS | 105 and counting |
+| Spread edge captured | 1.401 HBAR over 8.971 HBAR of volume across all 7 fills, valued at the agent probability at fill time with the stake pools read at each fill block |
+| Quote state | WIDENED since HCS entry 33, depth cut by half |
+| Newest quote | 147 s old |
+| Net after fees, operator account | see the ledger in [docs/VERIFY.md](docs/VERIFY.md): edge, x402, HCS and contract fees, pool-creation fee, each from the mirror node |
 
 | moment | evidence |
 |---|---|
@@ -67,14 +70,14 @@ Each cycle runs the same pipeline.
 
 1. **Estimate.** `p` is the lognormal probability that HBAR ends above the strike, from live Coinbase spot and an exponentially weighted realised volatility. Prism Market's public CLOB odds for an HBAR question are read over gRPC-web; the gap between Prism's odds and the same model on Prism's strike moves `p` by 30% of that gap.
 2. **News, paid per call.** Headlines for HBAR and the crypto market come from an x402 news desk. The news desk is a public x402 seller at https://prism-maker.vercel.app/api/news that answers HTTP 402 with a Hedera HBAR payment requirement. The agent pays 0.05 HBAR per request on `hedera:testnet` through the x402.org facilitator, the payment is checked on the mirror node, and the headlines are reduced deterministically to a tilt and an event risk, newest headlines weighted most. Each purchase is logged with its lead headline and the change it made to `p` and `sigma`; a re-quote that follows carries the headline and the delta in its reason. News moves `p` by at most 10 points and widens the uncertainty. A spot move of 1.5% since the last purchase triggers a fresh purchase.
-3. **Uncertainty and calibration.** `sigma` combines the volatility band on `p`, the disagreement between venues, and the event risk of the headlines, and every estimate is logged with its 80% interval and a stated confidence. Each hour the model is backtested on 12 days of hourly HBAR closes: about 1,400 scored questions give a Brier score of 0.15 against 0.25 for a coin flip, and the agent applies the Brier-optimal shrink to its probabilities (k=1.00 when the backtest finds the model already calibrated, which it does for HBAR over this window).
+3. **Uncertainty and calibration.** `sigma` combines the volatility band on `p`, the disagreement between venues, and the event risk of the headlines, and every estimate is logged with its 80% interval and a stated confidence. Each hour the model is backtested on 12 days of hourly HBAR closes: about 1,400 scored questions give a Brier score of 0.15 against 0.25 for a coin flip, and the agent applies the Brier-optimal shrink to its probabilities (k=0.95 for the current window; every scored row is in [docs/brier-series.csv](docs/brier-series.csv)).
 
 | calibration and risk reading | now |
 |---|---|
-| Spot vs strike | $0.0493 vs $0.049, at the money |
-| Estimate p, 80% interval, confidence | 0.563, 0.39 to 0.74, 54% |
+| Spot vs strike | $0.0506 vs $0.049 |
+| Estimate p, 80% interval, confidence | 0.614, 0.45 to 0.78, 57% |
 | Pool price, Prism odds on its own strike | 0.573, 0.66 |
-| Sigma against widen and pull thresholds | 0.137 against 0.14 and 0.32 |
+| Sigma against widen and pull thresholds | 0.129 against 0.14 and 0.32 |
 | Inventory against cap | 5.15 of 8 HBAR |
 | Brier score, model against coin flip | 0.153 against 0.250 over 1,390 scored questions |
 

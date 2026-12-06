@@ -16,15 +16,20 @@ const shrink = (p: number, k: number) => clamp(0.5 + k * (p - 0.5));
  * P(price in horizon hours >= strike) is scored against what happened. A shrink factor k (p' = 0.5 + k (p - 0.5))
  * is chosen to minimise the Brier score, so the probabilities the agent quotes from carry measured calibration.
  */
-export function calibrate(closes: number[], horizonHours = 24): Calibration {
-  const rows: { p: number; y: number }[] = [];
+export function backtest(closes: number[], horizonHours = 24): { i: number; spot: number; strike: number; vol: number; p: number; y: number }[] {
+  const rows: { i: number; spot: number; strike: number; vol: number; p: number; y: number }[] = [];
   for (let i = 48; i + horizonHours < closes.length; i++) {
     const vol = ewmaVol(closes, i);
     for (const d of [-0.06, -0.03, 0, 0.03, 0.06]) {
       const strike = closes[i] * (1 + d);
-      rows.push({ p: clamp(pAbove(closes[i], strike, vol, horizonHours * 3600)), y: closes[i + horizonHours] >= strike ? 1 : 0 });
+      rows.push({ i, spot: closes[i], strike, vol, p: clamp(pAbove(closes[i], strike, vol, horizonHours * 3600)), y: closes[i + horizonHours] >= strike ? 1 : 0 });
     }
   }
+  return rows;
+}
+
+export function calibrate(closes: number[], horizonHours = 24): Calibration {
+  const rows = backtest(closes, horizonHours);
   if (rows.length < 100) return { ...IDENTITY, horizonHours };
   const brier = (k: number) => rows.reduce((a, r) => a + (shrink(r.p, k) - r.y) ** 2, 0) / rows.length;
   let best = 1, bestScore = brier(1);
