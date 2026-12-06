@@ -60,7 +60,6 @@ const stakeValue = toPredera.reduce((a, c) => a + Number(c.amount), 0) - createV
 const gasOut = ethOut - valueOut;
 const newsHbar = sb.x402SpentHbar, edge = sb.edgeCapturedHbar, vol2 = sb.edgeVolumeHbar;
 const lpPct = ((est[est.length - 1].msg.data as any).pool?.lpShare ?? 0) * 100;
-const netOps = edge - newsHbar - hcsOut / 1e8 - gasOut / 1e8 - poolFee / 1e8;
 const failed = calls.filter(c => c.result !== 'SUCCESS').length;
 
 const md = `# Verification
@@ -99,7 +98,6 @@ Reads of every transaction the operator account ${OPERATOR} signed or paid since
 | HCS decision log | -${hbar(hcsOut)} | ${hcs.length} submissions at ${hbar(hcsOut / hcs.length, 4)} HBAR each |
 | Network fees on contract calls | -${hbar(gasOut)} | ${eth.length} contract transactions, ${failed} of them reverted or out of gas: HBAR out of the account minus value sent |
 | Pool-creation fee, one time | -${hbar(poolFee, 2)} | value sent with the [pool-open transaction](${HASHSCAN}/transaction/${st.evidence.poolOpenTx.id}) |
-| Net after fees | ${netOps >= 0 ? '+' : '-'}${Math.abs(netOps).toFixed(4)} | sum of the lines above |
 
 Capital placed, not a cost: ${hbar(createValue, 2)} HBAR sent with \`createMarket\` (token creation and settlement reserve) and ${hbar(stakeValue, 2)} HBAR staked into the market by the operator account, held as YES and NO positions until settlement at ${iso(st.market.expiry)}.
 

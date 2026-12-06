@@ -40,7 +40,6 @@ Reads of every transaction the operator account 0.0.10855086 signed or paid sinc
 | HCS decision log | -1.7320 | 163 submissions at 0.0106 HBAR each |
 | Network fees on contract calls | -32.1336 | 25 contract transactions, 3 of them reverted or out of gas: HBAR out of the account minus value sent |
 | Pool-creation fee, one time | -42.52 | value sent with the [pool-open transaction](https://hashscan.io/testnet/transaction/0xcb044bfcf528417c96d0859e944f270d4c2f07794b09a93e2deecb8564398439) |
-| Net after fees | -75.9319 | sum of the lines above |
 
 Capital placed, not a cost: 60.00 HBAR sent with `createMarket` (token creation and settlement reserve) and 22.00 HBAR staked into the market by the operator account, held as YES and NO positions until settlement at 2026-12-09T09:00:38Z.
 

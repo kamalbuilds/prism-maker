@@ -39,7 +39,7 @@ The agent runs as a supervised long-lived loop, one cycle a minute, and `/api/st
 | Spread edge captured | 1.401 HBAR over 8.971 HBAR of volume across all 7 fills, valued at the agent probability at fill time with the stake pools read at each fill block |
 | Quote state | WIDENED since HCS entry 33, depth cut by half |
 | Newest quote | 147 s old |
-| Net after fees, operator account | see the ledger in [docs/VERIFY.md](docs/VERIFY.md): edge, x402, HCS and contract fees, pool-creation fee, each from the mirror node |
+| Fee-adjusted ledger, operator account | spread edge on every fill, x402 news, HCS log and contract fees as separate lines in [docs/VERIFY.md](docs/VERIFY.md), each from the mirror node |
 
 | moment | evidence |
 |---|---|
