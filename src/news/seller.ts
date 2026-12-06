@@ -9,17 +9,17 @@ import { gather } from './reduce.js';
 export const PRICE_TINYBAR = process.env.NEWS_PRICE_TINYBAR || '5000000';
 export const FACILITATOR = process.env.X402_TESTNET_FACILITATOR_URL || 'https://x402.org/facilitator';
 
-export function newsApp(payTo: string) {
+export function newsApp(payTo: string, route = '/news/hbar') {
   const rs = new x402ResourceServer(new HTTPFacilitatorClient({ url: FACILITATOR })).register('hedera:*', new ExactHederaScheme({}));
   const app = express();
   app.use(paymentMiddleware({
-    'GET /news/hbar': { accepts: [{ scheme: 'exact', price: { asset: '0.0.0', amount: PRICE_TINYBAR }, network: 'hedera:testnet', payTo }], description: 'HBAR and crypto-market headlines, last 48h, from CoinDesk, Cointelegraph, Decrypt and Google News', mimeType: 'application/json' },
+    [`GET ${route}`]: { accepts: [{ scheme: 'exact', price: { asset: '0.0.0', amount: PRICE_TINYBAR }, network: 'hedera:testnet', payTo }], description: 'HBAR and crypto-market headlines, last 48h, from CoinDesk, Cointelegraph, Decrypt and Google News', mimeType: 'application/json' },
   }, rs));
-  app.get('/news/hbar', async (req, res) => {
+  app.get(route, async (req, res) => {
     const since = Number(req.query.since) || Math.floor(Date.now() / 1000) - 48 * 3600;
     res.json({ asset: 'HBAR', since, headlines: await gather(since) });
   });
-  app.get('/health', (_q, r) => { r.json({ ok: true, payTo, priceTinybar: PRICE_TINYBAR }); });
+  app.get(route + '/health', (_q, r) => { r.json({ ok: true, payTo, priceTinybar: PRICE_TINYBAR }); });
   return app;
 }
 

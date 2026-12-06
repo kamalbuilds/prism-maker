@@ -6,6 +6,7 @@ interface State {
   pool: { p: number; bid: number; ask: number; rYes: number; rNo: number; pairUrl: string } | null;
   agent: { p: number; sigma: number; pModel: number; prism: number | null; newsShift: number; inventoryHbar: number; half: number; spot: number } | null;
   prism: { question: string; odds: number; modelP: number } | null;
+  venues: { asset: string; question: string; strike: number; expiry: number; odds: number; modelP: number }[];
   topic: { id: string; url: string; mirror: string } | null;
   log: Log[]; counts: Record<string, number>;
 }
@@ -85,6 +86,11 @@ export default function App() {
             <div className="kv mono"><span>half spread</span><span>{pct(s.agent.half)}</span></div>
             <div className="kv mono"><span>inventory skew</span><span>{s.agent.inventoryHbar.toFixed(2)} HBAR</span></div>
             <div className="kv mono"><span>HBAR spot</span><span>${s.agent.spot}</span></div>
+          </div>}
+          {s.venues.length > 0 && <div className="card">
+            <h2>Prism Market vs the model</h2>
+            {s.venues.map(v => <div className="kv mono" key={v.question} title={v.question}><span>{v.asset} ≥ {v.strike.toLocaleString()}</span><span>{pct(v.odds)} · {pct(v.modelP)}</span></div>)}
+            <p className="sub">Prism's CLOB odds, then this model's probability for the same strike and date.</p>
           </div>}
           <div className="card">
             <h2>Evidence</h2>

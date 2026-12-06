@@ -13,6 +13,7 @@ The agent creates and quotes a Predera price market on Hedera testnet: "Will HBA
 | Predera market 11 | [contract](https://hashscan.io/testnet/contract/0x2528B83f1B73780a226838039376cc1435b5F289), [create tx](https://hashscan.io/testnet/transaction/0x6e1168442376041f7339ce267c9ba50390af7168ed12f5d1410ecc82b5561bca) |
 | YES / NO tokens | [YES 0.0.11759781](https://hashscan.io/testnet/token/0.0.11759781), [NO 0.0.11759782](https://hashscan.io/testnet/token/0.0.11759782) |
 | Quote pool | [SaucerSwap pair](https://hashscan.io/testnet/contract/0x64048A567DaaA5512a07Ec8382975f066641b821), [open tx](https://hashscan.io/testnet/transaction/0xcb044bfcf528417c96d0859e944f270d4c2f07794b09a93e2deecb8564398439) |
+| x402 news desk (HBAR, hedera:testnet) | [prism-maker.vercel.app/api/news](https://prism-maker.vercel.app/api/news) answers 402 until paid |
 | Decision log (HCS) | [topic 0.0.11759900](https://hashscan.io/testnet/topic/0.0.11759900) |
 | Every logged decision with its transaction | [docs/EVIDENCE.md](docs/EVIDENCE.md) |
 
@@ -34,7 +35,7 @@ The agent creates and quotes a Predera price market on Hedera testnet: "Will HBA
 Each cycle runs the same pipeline.
 
 1. **Estimate.** `p` is the lognormal probability that HBAR ends above the strike, from live Coinbase spot and an exponentially weighted realised volatility. Prism Market's public CLOB odds for an HBAR question are read over gRPC-web; the gap between Prism's odds and the same model on Prism's strike moves `p` by 30% of that gap.
-2. **News, paid per call.** Headlines for HBAR and the crypto market come from an x402 news desk. The agent pays 0.05 HBAR per request on `hedera:testnet` through the x402.org facilitator, the payment is checked on the mirror node, and the headlines are reduced deterministically to a tilt and an event risk. News moves `p` by at most 10 points and widens the uncertainty. A spot move of 1.5% since the last purchase triggers a fresh purchase.
+2. **News, paid per call.** Headlines for HBAR and the crypto market come from an x402 news desk. The news desk is a public x402 seller at https://prism-maker.vercel.app/api/news that answers HTTP 402 with a Hedera HBAR payment requirement. The agent pays 0.05 HBAR per request on `hedera:testnet` through the x402.org facilitator, the payment is checked on the mirror node, and the headlines are reduced deterministically to a tilt and an event risk. News moves `p` by at most 10 points and widens the uncertainty. A spot move of 1.5% since the last purchase triggers a fresh purchase.
 3. **Uncertainty.** `sigma` combines the volatility band on `p`, the disagreement between venues, and the event risk of the headlines.
 4. **Quote.** The half spread is a base of 1.5 points plus half of `sigma` plus an inventory term. The target price leans against the side the agent already holds. When the pool price is outside the half spread of the target, the agent re-prices by swapping its own tokens in the pool until the price reaches the target. Above the widen threshold it cuts depth by half. Above the pull threshold it removes all liquidity, and it restores once `sigma` falls back.
 5. **Risk.** Code-level limits come first: a cap per action, a daily cap, an inventory cap, and owner approval above a size threshold. The approval is an HBAR memo transfer from the owner account, bound to the exact market, action, size and decision time. Then an LLM risk desk reads the proposed action with all its inputs and answers agree or veto with a reason. An unparseable reply is a veto.
@@ -64,7 +65,7 @@ cp .env.example .env     # operator key, taker key, owner account, LLM endpoint,
 pnpm topic               # creates the HCS decision topic
 pnpm market:create 3     # creates a market expiring in 3 days
 pnpm market:seed 11      # associates tokens, stakes both sides, opens the pool
-pnpm news                # starts the x402 news desk on :4021
+pnpm news                # runs the x402 news desk locally on :4021 (the deployed desk answers at /api/news)
 pnpm agent               # runs the quoting loop
 pnpm taker buy-yes 0.2   # second account trades against the pool
 pnpm audit               # prints the decision log from the mirror node

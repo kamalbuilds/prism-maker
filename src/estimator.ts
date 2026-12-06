@@ -27,21 +27,21 @@ export async function realisedVol(asset = 'HBAR'): Promise<number> {
 
 const PRISM = process.env.PRISM_API || 'https://prism.market';
 /** Prism Market's live public CLOB odds for HBAR price markets, read over gRPC-web. */
-export async function prismHbarMarkets(): Promise<{ id: string; q: string; px: number; closes: number }[]> {
+export async function prismMarkets(asset: string): Promise<{ id: string; q: string; px: number; closes: number }[]> {
   const out = await unary(PRISM, 'api.ApiServicePublic/GetMarkets', encode([[1, 'u', 50]]));
   const rows: { id: string; q: string; px: number; closes: number }[] = [];
   for (const f of decode(out).filter(f => f[0] === 1)) {
     const m: Record<number, any> = {}; for (const [n, t, v] of decode(f[2] as Uint8Array)) m[n] = t === 'b' ? utf8(v as Uint8Array) : v;
     if (m[7] || m[4] || m[5]) continue; // resolved, paused or suspended
     const closes = Date.parse(String(m[12]).replace(' +0000 UTC', 'Z').replace(' ', 'T'));
-    if (/\bHBAR\b/.test(m[3]) && /at or above/i.test(m[3]) && closes > Date.now()) rows.push({ id: m[1], q: m[3], px: m[9], closes: closes / 1000 });
+    if (new RegExp('\\b' + asset + '\\b').test(m[3]) && /at or above/i.test(m[3]) && closes > Date.now()) rows.push({ id: m[1], q: m[3], px: m[9], closes: closes / 1000 });
   }
   return rows;
 }
 const strikeOf = (q: string) => Number(q.match(/\$([0-9]*\.?[0-9]+)/)?.[1]);
 
 export async function prismReference(spot: number, sigmaAnn: number): Promise<PrismRef | null> {
-  const rows = await prismHbarMarkets().catch(() => []); if (!rows.length) return null;
+  const rows = await prismMarkets('HBAR').catch(() => []); if (!rows.length) return null;
   const r = rows.sort((a, b) => a.closes - b.closes)[0], strike = strikeOf(r.q); if (!(strike > 0)) return null;
   const modelP = pAbove(spot, strike, sigmaAnn, r.closes - Date.now() / 1000);
   return { question: r.q, strike, expiry: r.closes, odds: +r.px, modelP, marketId: r.id };
@@ -66,4 +66,15 @@ export function combine(spot: number, strike: number, expiry: number, sigmaAnn: 
   const sigma = clamp(volBand * 0.5 + Math.abs(disagree) * 0.35 + (news?.eventRisk ?? 0) * 0.2 + Math.abs(newsShift) * 0.5, 0.01, 0.4);
   const sources = ['coinbase spot+1h candles', ...(prism ? ['prism.market CLOB odds (gRPC-web)'] : []), ...(news ? ['x402 news desk'] : [])];
   return { ts, marketId, asset: 'HBAR', spot, strike, expiry, sigmaAnn, pModel, pPrism: prism?.odds ?? null, prismRef: prism, newsShift, p, sigma, sources };
+}
+
+/** Prism's open price questions next to this model's probability for the same strike and date. Strikes may carry thousands separators. */
+export async function crossVenue(assets: string[] = ['HBAR', 'BTC']) {
+  const out: { asset: string; question: string; strike: number; expiry: number; odds: number; modelP: number }[] = [];
+  for (const a of assets) {
+    const [rows, spot, vol] = await Promise.all([prismMarkets(a).catch(() => []), spotPrice(a).catch(() => 0), realisedVol(a).catch(() => 0)]);
+    if (!spot || !vol) continue;
+    for (const r of rows) { const k = Number(r.q.match(/\$([0-9][0-9,]*\.?[0-9]*)/)?.[1]?.replace(/,/g, '')); if (k > 0) out.push({ asset: a, question: r.q, strike: k, expiry: r.closes, odds: +r.px, modelP: pAbove(spot, k, vol, r.closes - Date.now() / 1000) }); }
+  }
+  return out;
 }
