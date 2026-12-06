@@ -12,6 +12,7 @@ export const FACILITATOR = process.env.X402_TESTNET_FACILITATOR_URL || 'https://
 export function newsApp(payTo: string, route = '/news/hbar') {
   const rs = new x402ResourceServer(new HTTPFacilitatorClient({ url: FACILITATOR })).register('hedera:*', new ExactHederaScheme({}));
   const app = express();
+  app.set('trust proxy', true); // behind the Vercel edge the request arrives as http; x-forwarded-proto carries the https the client used
   app.use(paymentMiddleware({
     [`GET ${route}`]: { accepts: [{ scheme: 'exact', price: { asset: '0.0.0', amount: PRICE_TINYBAR }, network: 'hedera:testnet', payTo }], description: 'HBAR and crypto-market headlines, last 48h, from CoinDesk, Cointelegraph, Decrypt and Google News', mimeType: 'application/json' },
   }, rs));
