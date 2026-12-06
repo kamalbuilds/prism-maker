@@ -1,4 +1,4 @@
-import { build, newsOf, p3, shortId, signed, stamp, ago, type State } from './model';
+import { build, newsOf, p3, shortId, signed, stamp, ago, dayUtc, hhmm, type State } from './model';
 import { Chip, ExtLink, Meter, Num, Panel } from './ui';
 
 const pct = (v: number) => Math.min(100, Math.max(0, v * 100)) + '%';
@@ -86,6 +86,7 @@ export function Markets({ s }: { s: State }) {
           </tbody>
         </table>
       </div>
+      <p className="board-note">Predera settles on schedule from a Chainlink price feed with Pyth as the fallback. <ExtLink href="https://github.com/kamalbuilds/prism-maker/blob/main/docs/SETTLEMENT.md">Settlement</ExtLink></p>
     </Panel>
   );
 }
@@ -178,6 +179,62 @@ export function Proof({ s }: { s: State }) {
         {rows.filter(r => r[2]).map(([k, id, url]) => <li key={k}><a className="proof-row" href={url!} target="_blank" rel="noopener noreferrer"><span>{k}</span><span className="id">{shortId(id)}</span></a></li>)}
       </ul>
       <p className="board-note">The news desk answers HTTP 402 until it is paid in HBAR on hedera:testnet. <ExtLink href="/api/news">Inspect the 402</ExtLink></p>
+    </Panel>
+  );
+}
+
+const KV = ({ k, v }: { k: string; v: React.ReactNode }) => <div><dt>{k}</dt><dd className="num">{v}</dd></div>;
+
+export function Record({ s, now }: { s: State; now: number }) {
+  const b = s.scoreboard, h = s.heartbeat;
+  if (!b) return <Panel id="record" title="Live record"><p className="empty">The scoreboard fills in once the agent has logged a cycle.</p></Panel>;
+  return (
+    <Panel id="record" title="Live record" note={'Counted from the decision topic and the pool, read ' + ago(b.asOf, now) + '.'}>
+      <dl className="kv">
+        <KV k="Fills against the quote" v={b.fills} />
+        <KV k="News purchases" v={<>{b.newsPurchases} <span className="unit">{b.x402SpentHbar.toFixed(2)} HBAR over x402</span></>} />
+        <KV k="Decisions on HCS" v={b.hcsMessages} />
+        <KV k="Spread edge captured" v={<>{b.edgeCapturedHbar.toFixed(3)} <span className="unit">HBAR on {b.edgeVolumeHbar.toFixed(3)} HBAR of volume</span></>} />
+        {h ? <KV k="Newest quote" v={<>{h.ageSec} <span className="unit">s old, entry #{h.lastQuoteSeq}</span></>} /> : null}
+      </dl>
+      <p className="board-note">Edge is the fill price against the agent probability at fill time.</p>
+    </Panel>
+  );
+}
+
+export function CrossCheck({ s }: { s: State }) {
+  const m = s.market, p = s.venues.find(v => v.asset === 'HBAR'), b = build(s), r = s.ruling;
+  if (!p) return <Panel id="cross" title="Prism cross-check"><p className="empty">Prism Market lists no HBAR question right now.</p></Panel>;
+  const rows: [string, string, string][] = [
+    ['Strike', '$' + p.strike, '$' + m.strike],
+    ['Expiry', dayUtc(p.expiry) + ', ' + hhmm(p.expiry) + ' UTC', dayUtc(m.expiry) + ', ' + hhmm(m.expiry) + ' UTC'],
+    ['Crowd odds', p3(p.odds), p3(s.pool?.p)],
+    ['Model on that strike', p3(p.modelP), p3(s.agent?.pModel)],
+  ];
+  return (
+    <Panel id="cross" title="Prism cross-check" note="The two venues ask different questions, so the agent compares gaps, not prices.">
+      <table className="xtable">
+        <thead><tr><th scope="col"><span className="sr">Measure</span></th><th scope="col" className="r">Prism Market</th><th scope="col" className="r">Prism Maker</th></tr></thead>
+        <tbody>{rows.map(([k, a, c]) => <tr key={k}><th scope="row">{k}</th><td className="r"><span className="num">{a}</span></td><td className="r"><span className="num">{c}</span></td></tr>)}</tbody>
+      </table>
+      <p className="board-note">Prism moves the estimate by <span className="num">{b ? signed(b.venueGap) : '\u2013'}</span> inside a capped blend. The risk desk vetoes the blend when the strikes disagree{r ? <>, as in <ExtLink href={r.link}>entry #{r.seq}</ExtLink></> : null}.</p>
+    </Panel>
+  );
+}
+
+export function Calibration({ s }: { s: State }) {
+  const a = s.agent, g = s.guardrails;
+  if (!a) return <Panel id="calibration" title="Calibration"><p className="empty">Waiting for the first estimate on the topic.</p></Panel>;
+  const c = a.calibration, coin = 0.5 * 0.5;
+  return (
+    <Panel id="calibration" title="Calibration" note={'Scored on ' + c.n + ' settled forecasts. The shrink factor k is ' + c.k + '.'}>
+      <dl className="kv">
+        <KV k="Estimate" v={<>{p3(a.p)} <span className="unit">{Math.round(a.confidence * 100)}% confidence</span></>} />
+        <KV k="80% interval" v={p3(a.pLo) + ' to ' + p3(a.pHi)} />
+        <KV k="Brier, calibrated" v={<>{c.brierCalibrated.toFixed(3)} <span className="unit">raw {c.brierRaw.toFixed(3)}, coin flip {coin.toFixed(3)}</span></>} />
+        {g ? <KV k="Uncertainty" v={<>{a.sigma.toFixed(3)} <span className="unit">widen at {g.quote.widenSigma}, pull at {g.quote.pullSigma}</span></>} /> : null}
+        {g ? <KV k="Inventory" v={<>{Math.abs(a.inventoryHbar).toFixed(2)} <span className="unit">of {g.limits.invCapHbar} HBAR</span></>} /> : null}
+      </dl>
     </Panel>
   );
 }

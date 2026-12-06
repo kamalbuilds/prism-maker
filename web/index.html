@@ -14,6 +14,14 @@
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main class="noscript">
+        <h1>Prism Maker, live on Hedera testnet</h1>
+        <p>The desk draws itself from the chain read at <a href="/api/state">/api/state</a>: pool quote, agent estimate, scoreboard and the last 60 decisions as JSON.</p>
+        <p>Every decision is on the Hedera Consensus Service: <a href="https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11759900/messages?order=desc&amp;limit=10">latest 10 messages on the mirror node</a>, or <a href="https://hashscan.io/testnet/topic/0.0.11759900">topic 0.0.11759900 on HashScan</a>.</p>
+        <p><a href="https://github.com/kamalbuilds/prism-maker">Source on GitHub</a></p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

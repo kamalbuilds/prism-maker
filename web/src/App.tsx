@@ -3,7 +3,7 @@ import { ArrowClockwise } from '@phosphor-icons/react';
 import { Chart } from './Chart';
 import { Ruler } from './Ruler';
 import { Tape } from './Tape';
-import { Board, Estimate, Limits, Markets, News, Proof, RiskDesk } from './panels';
+import { Board, Calibration, CrossCheck, Estimate, Limits, Markets, News, Proof, Record, RiskDesk } from './panels';
 import { KIND, ago, countdown, dayUtc, hhmm, hhmmss, kindOf, latestDecision, p3, quoteMode, series, stamp, type State } from './model';
 import { Chip, ExtLink, Panel, ext } from './ui';
 
@@ -139,6 +139,11 @@ function Desk({ s, now, fresh, picked, setPicked, clearPick }: { s: State; now: 
         <Limits s={s} />
         <RiskDesk s={s} />
         <Proof s={s} />
+      </div>
+      <div className="lim-row">
+        <Record s={s} now={now} />
+        <CrossCheck s={s} />
+        <Calibration s={s} />
       </div>
       <span className="sr" aria-hidden="true">{k?.label}{p3(a?.p)}</span>
     </main>
